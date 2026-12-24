@@ -9,7 +9,7 @@ export function chatGptHelperPlugin(): Plugin {
     configureServer(server) {
       const helper = createChatGptHelper({ dir: defaultCredentialDir() });
       server.middlewares.use((req, res, next) => void helper(req, res, next));
-      server.httpServer?.once('close', helper.close);
+      server.httpServer?.once('close', () => void helper.close());
     },
   };
 }

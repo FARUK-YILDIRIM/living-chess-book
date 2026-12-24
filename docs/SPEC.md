@@ -47,6 +47,10 @@ who love chess.
 - Practice of saved positions ([ADR-0016](adr/0016-practice-of-saved-positions.md)).
 - Progress through a book's diagrams ([ADR-0017](adr/0017-active-study-loop.md)).
 - Optional AI reading ([ADR-0010](adr/0010-optional-llm-line-repair.md)).
+- A browser extension for Chrome, Edge and Firefox ([ADR-0021](adr/0021-browser-extension.md),
+  [ADR-0022](adr/0022-firefox-extension.md)).
+- A desktop app for Windows, macOS and Linux, in which AI reading and the coach can use a plan the
+  reader already pays for, instead of an API key ([ADR-0023](adr/0023-electron-desktop-app.md)).
 
 ## Out of scope
 
@@ -76,6 +80,13 @@ For the coach:
 - No move reaches the board without passing the rules of chess from that position.
 - Nothing is sent before the reader has agreed for that destination, and book text only if asked.
 
+For the desktop app:
+
+- It reads the same books in the same way as the extension, from the same code.
+- It reaches nothing on the network by itself: only when the reader signs in to a plan, looks at its
+  settings, or agrees to send something.
+- A sign-in never reaches the page, and no web page or other computer can use it.
+
 ## Commands
 
 ```bash
@@ -84,6 +95,8 @@ npm test
 npm run typecheck
 npm run dev
 npm run build
+npm run build:extension
+npm run desktop
 ```
 
 ## Boundaries

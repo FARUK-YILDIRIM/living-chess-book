@@ -457,6 +457,31 @@ describe('tokens', () => {
     expect(fake.revokeCalls.map((f) => f.get('token'))).toContain('refresh-2');
   });
 
+  /** The old refresh token is spent by then, so closing the app early would end the sign-in. */
+  it('is not closed before a renewal under way is saved', async () => {
+    clock += 58 * 60_000;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const normal = fake.onToken;
+    fake.onToken = async (form, currentNonce) => {
+      await held;
+      return normal(form, currentNonce);
+    };
+    void account.accessToken();
+    await vi.waitFor(() => expect(fake.tokenCalls.filter((f) => f.get('grant_type') === 'refresh_token')).toHaveLength(1));
+    let isClosed = false;
+    const closing = account.close().then(() => {
+      isClosed = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(isClosed).toBe(false);
+    release();
+    await closing;
+    expect(await credentialsText()).toContain('refresh-2');
+  });
+
   it('removes tokens here before waiting on OpenAI', async () => {
     let contentsDuringRevoke = '';
     fake.onRevoke = () => {
@@ -755,6 +780,19 @@ describe('helper', () => {
       fetch: ((input: string, init?: RequestInit) => fetch(`${base}${input}`, init)) as never,
     });
     expect(await reader({ system: 's', prompt: 'p', images: ['AAAA'] })).toEqual({ text: '{"lines":[]}', usage: { input: 9, output: 4 } });
+  });
+
+  it('counts a stop while the reply is still coming as a stop, not as a bad reply', async () => {
+    const controller = new AbortController();
+    const reader = createReader({
+      kind: 'chatgpt-plan',
+      apiKey: '',
+      model: 'model-a',
+      fetch: (async () => new Response(new ReadableStream({ start: (reply) => controller.signal.addEventListener('abort', () => reply.error(new DOMException('Stopped', 'AbortError'))) }))) as never,
+    });
+    const reading = reader({ system: 's', prompt: 'p', images: ['AAAA'], signal: controller.signal });
+    controller.abort();
+    await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('lets a plan limit reach the app as a plan limit', async () => {

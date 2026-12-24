@@ -49,6 +49,7 @@ describe('translateMessage', () => {
       'src/app/useAiSettings.ts',
       'src/core/repair.ts',
       'src/pdf/cropRegion.ts',
+      'server/localApi.ts',
       'server/chatgpt/account.ts',
       'server/chatgpt/responses.ts',
       'server/chatgpt/helper.ts',

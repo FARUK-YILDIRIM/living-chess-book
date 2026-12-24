@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CHATGPT_API, CHATGPT_HEADER, type ChatGptModel, type ChatGptSignInRequest, type ChatGptStatus } from '../llm/chatgptProtocol';
+import { CHATGPT_API, type ChatGptModel, type ChatGptSignInRequest, type ChatGptStatus } from '../llm/chatgptProtocol';
+import { callHelper } from './callHelper';
 import { IS_EXTENSION } from './platform';
 
 const WAITING_POLL_MS = 1500;
@@ -9,8 +10,6 @@ export interface ChatGptControl {
   status: ChatGptStatus;
   /** False where the local helper is not running, such as a plain static build. */
   isAvailable: boolean;
-  models: ChatGptModel[];
-  modelProblem: string | null;
   signIn: (request?: ChatGptSignInRequest) => void;
   cancelSignIn: () => void;
   signOut: () => void;
@@ -18,23 +17,12 @@ export interface ChatGptControl {
   refresh: () => void;
 }
 
-async function call<T>(route: string, body?: unknown): Promise<T> {
-  const response = await fetch(`${CHATGPT_API}${route}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { [CHATGPT_HEADER]: '1', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const reply = (await response.json()) as T & { error?: { message?: string } };
-  if (!response.ok) throw new Error(reply.error?.message ?? 'The local sign-in helper hit a problem.');
-  return reply;
-}
+const call = <T,>(route: string, body?: unknown) => callHelper<T>(CHATGPT_API, route, body);
 
 /** Follows the ChatGPT sign-in held by the local helper. */
 export function useChatGptAccount(): ChatGptControl {
   const [status, setStatus] = useState(SIGNED_OUT);
   const [isAvailable, setIsAvailable] = useState(false);
-  const [models, setModels] = useState<ChatGptModel[]>([]);
-  const [modelProblem, setModelProblem] = useState<string | null>(null);
   const isMounted = useRef(true);
 
   const refresh = useCallback(async () => {
@@ -66,6 +54,31 @@ export function useChatGptAccount(): ChatGptControl {
     return () => clearInterval(timer);
   }, [status.isWaiting, refresh]);
 
+  const run = useCallback(async (route: string, body: unknown) => {
+    try {
+      setStatus(await call<ChatGptStatus>(route, body));
+    } catch (cause) {
+      setStatus((current) => ({ ...current, problem: cause instanceof Error ? cause.message : 'That did not work. Please try again.' }));
+    }
+  }, []);
+
+  const signIn = useCallback((request: ChatGptSignInRequest = {}) => void run('/sign-in', request), [run]);
+  const cancelSignIn = useCallback(() => void run('/cancel-sign-in', {}), [run]);
+  const signOut = useCallback(() => void run('/sign-out', {}), [run]);
+
+  const refreshNow = useCallback(() => void refresh(), [refresh]);
+
+  return { status, isAvailable, signIn, cancelSignIn, signOut, refresh: refreshNow };
+}
+
+/**
+ * The models of the plan, asked for only where they are shown. So opening the app sends nothing to
+ * OpenAI, even for a reader who has signed in.
+ */
+export function useChatGptModels(status: ChatGptStatus): { models: ChatGptModel[]; modelProblem: string | null } {
+  const [models, setModels] = useState<ChatGptModel[]>([]);
+  const [modelProblem, setModelProblem] = useState<string | null>(null);
+
   useEffect(() => {
     if (!status.isSignedIn || !status.isPlanEnabled) {
       setModels([]);
@@ -88,19 +101,5 @@ export function useChatGptAccount(): ChatGptControl {
     };
   }, [status.isSignedIn, status.isPlanEnabled, status.email]);
 
-  const run = useCallback(async (route: string, body: unknown) => {
-    try {
-      setStatus(await call<ChatGptStatus>(route, body));
-    } catch (cause) {
-      setStatus((current) => ({ ...current, problem: cause instanceof Error ? cause.message : 'That did not work. Please try again.' }));
-    }
-  }, []);
-
-  const signIn = useCallback((request: ChatGptSignInRequest = {}) => void run('/sign-in', request), [run]);
-  const cancelSignIn = useCallback(() => void run('/cancel-sign-in', {}), [run]);
-  const signOut = useCallback(() => void run('/sign-out', {}), [run]);
-
-  const refreshNow = useCallback(() => void refresh(), [refresh]);
-
-  return { status, isAvailable, models, modelProblem, signIn, cancelSignIn, signOut, refresh: refreshNow };
+  return { models, modelProblem };
 }

@@ -14,7 +14,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 8 | Local evaluation script | Done |
 | 9 | Reader UI | Done, tried in a browser |
 | 10 | Review queue and persistence | Done, the Check tab is too long on a real book |
-| 11 | Tauri shell | Written, not compiled because Rust is not installed |
+| 11 | Tauri shell | Written, and replaced by row 38 |
 | 12 | Independent review and fixes | Done, open items below |
 | 13 | Status report | Done, see [spike-results.md](spike-results.md) |
 | 14 | Optional AI reading ([ADR-0010](adr/0010-optional-llm-line-repair.md)) | Done, not yet run against a real API |
@@ -41,6 +41,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 35 | Version 0.1.2 for the Chrome Web Store, with row 34 ([ADR-0021](adr/0021-browser-extension.md)) | Built, and loaded into Chrome without a window: the button, the editor and the version in Settings. Sent to the Chrome Web Store for review on 2026-11-12 |
 | 36 | A Firefox package with Firefox's data consent beside the app's own, for AI reading and the coach ([ADR-0022](adr/0022-firefox-extension.md)) | Tested. Loaded into Firefox 142 without a window: the sample book, the fix editor, and the coach's consent, granted from a real click and refused from a scripted one. Not tried: AI reading's box, a question sent, Firefox's own prompt seen by a person, the build on Linux |
 | 37 | Version 0.1.3, with rows 36 and the engine kept from impossible material, for the Chrome Web Store and Firefox Add-ons ([ADR-0022](adr/0022-firefox-extension.md)) | Both packages built and loaded without a window, in Chrome and in Firefox 160: the sample book's misread first diagram says it cannot occur, and the engine runs from its moves. Listed on Firefox Add-ons by 2026-11-16. The owner kept 0.1.2 in the Chrome Web Store, to send the next version there |
+| 38 | A desktop app in Electron, with the ChatGPT helper inside it and no port ([ADR-0023](adr/0023-electron-desktop-app.md)) | Tested, and tried on Linux in a real window: the sample book, the engine, a note kept over a restart, an analysis saved to a file, the question before closing, a page that crashes, stopping a request, a wide and a narrow window, and that nothing on the network is reached. Not tried: Windows, macOS, a real ChatGPT account |
 
 ## Open items
 
@@ -53,14 +54,14 @@ Each task is one commit or more, with tests first where the logic is pure.
 - Sign in with a real ChatGPT account, and measure accuracy with its models.
 - Read OpenAI's Sign in with ChatGPT terms, which could not be opened while building this, before anything is distributed.
 - Use OpenAI's approved button assets, after checking its brand rules.
-- Ship the local helper with the desktop app. It runs only inside `npm run dev` now.
 - Let a reader choose among saved ChatGPT accounts, as OpenAI suggests. The helper keeps their registrations, but the app shows one.
 - Have a person check a sample of the reference lines, which a model read.
 - Read side lines with AI as well. Only main lines are read now.
 - Stretches of text over more than three pages are left out of AI reading.
-- Store keys in the operating system's keychain once the Tauri shell runs.
-- Tauri's content security policy allows only known providers and this computer, so "Other"
-  addresses will fail there with a general message.
+- Store keys and the ChatGPT sign-in in the operating system's keychain in the desktop app.
+- Decide how a reader of the desktop app learns of a new version, since it does not look for one.
+- Follow the computer's proxy settings in the desktop app's requests to OpenAI.
+- Tell readers of the extension that the desktop app can use their plan, once it is released.
 - Text printed sideways on an upright page gets a wrong crop.
 - Try more digital books. Only one has been measured, and its page layouts shaped the reader.
 - Score moves in the browser as well as on the command line, since the two draw pages differently.
@@ -78,10 +79,8 @@ Each task is one commit or more, with tests first where the logic is pure.
 - Try each AI provider from the extension, and click its toolbar button in a real window. Edge
   readers install it from the Chrome Web Store, which has not been tried in Edge yet; the owner chose
   not to list it in Edge Add-ons.
-- Firefox and Safari versions of the extension.
-- Compile and try the Tauri shell on macOS, Windows and Linux, now on hold.
-- Export uses a browser download, which is expected to fail inside the Tauri window. It
-  needs the Tauri dialog and file plugins.
+- A Safari version of the extension.
+- Try the desktop app on Windows and macOS.
 - A new analysis replaces a reader's corrections after asking first. It should carry them
   over instead.
 - Piece names are not saved, so the Pieces tab is empty after reopening a book until it is

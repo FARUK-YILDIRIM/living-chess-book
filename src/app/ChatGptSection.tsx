@@ -3,12 +3,14 @@ import { CHATGPT_USAGE_URL } from '../llm/chatgptProtocol';
 import { CHATGPT_PLAN } from '../llm/settings';
 import { useI18n } from './I18nContext';
 import type { AiSettingsControl } from './useAiSettings';
+import { useChatGptModels } from './useChatGptAccount';
 
 /** Connects a ChatGPT plan. The wording follows OpenAI's guidelines for this kind of sign-in. */
 export function ChatGptSection({ ai }: { ai: AiSettingsControl }) {
   const { t, tm } = useI18n();
   const { settings, change, chatGpt } = ai;
-  const { status, isAvailable, models, modelProblem, signIn, cancelSignIn, signOut, refresh } = chatGpt;
+  const { status, isAvailable, signIn, cancelSignIn, signOut, refresh } = chatGpt;
+  const { models, modelProblem } = useChatGptModels(status);
   const selected = settings.otherModels[CHATGPT_PLAN] ?? '';
   const isReady = status.isSignedIn && status.isPlanEnabled;
 
@@ -27,7 +29,7 @@ export function ChatGptSection({ ai }: { ai: AiSettingsControl }) {
         <p>
           <strong>{t('Use your ChatGPT plan')}</strong>
         </p>
-        <p className="hint">{t("This needs the app's local helper, which runs when the app is started with npm run dev.")}</p>
+        <p className="hint">{t("This needs the app's local helper, which runs in the desktop app, or when the app is started with npm run dev.")}</p>
       </div>
     );
   }

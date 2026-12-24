@@ -176,8 +176,11 @@ export class ChatGptAccountManager {
     if (this.attempt) this.endAttempt(this.attempt);
   }
 
-  close(): void {
+  /** A token being renewed is waited for: the old one is spent, so losing the new one would end the sign-in. */
+  async close(): Promise<void> {
     this.cancelSignIn();
+    await this.refreshing?.catch(() => {});
+    await this.queue;
   }
 
   /** Starts a sign-in in the reader's browser. The result shows up in `status`. */

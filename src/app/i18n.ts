@@ -435,8 +435,8 @@ const TURKISH = {
 
   // ChatGPT plan
   'Use your ChatGPT plan': 'ChatGPT planınızı kullanın',
-  "This needs the app's local helper, which runs when the app is started with npm run dev.":
-    'Bunun için uygulamanın yerel yardımcısı gerekir. O da uygulama npm run dev ile başlatıldığında çalışır.',
+  "This needs the app's local helper, which runs in the desktop app, or when the app is started with npm run dev.":
+    'Bunun için uygulamanın yerel yardımcısı gerekir. O da masaüstü uygulamasında veya uygulama npm run dev ile başlatıldığında çalışır.',
   "You're using your ChatGPT plan": 'ChatGPT planınızı kullanıyorsunuz',
   'AI reading in this app will use your ChatGPT plan. You can manage usage in ChatGPT settings.':
     'Bu uygulamadaki yapay zekâ okuması ChatGPT planınızı kullanacak. Kullanımı ChatGPT ayarlarından yönetebilirsiniz.',
@@ -539,6 +539,33 @@ const TURKISH = {
   'Close the other windows of this app, then try again.': 'Bu uygulamanın diğer pencerelerini kapatıp yeniden deneyin.',
   'The change could not be saved.': 'Değişiklik kaydedilemedi.',
   'pawn on the first or last rank': 'ilk veya son sırada piyon var',
+
+  // Desktop app: its menu, and the question before closing
+  'About Living Chess Book': 'Living Chess Book Hakkında',
+  'Hide Living Chess Book': 'Living Chess Book\'u Gizle',
+  'Hide others': 'Diğerlerini gizle',
+  'Show all': 'Tümünü göster',
+  'Quit Living Chess Book': 'Living Chess Book\'tan Çık',
+  Redo: 'Yinele',
+  Cut: 'Kes',
+  Copy: 'Kopyala',
+  Paste: 'Yapıştır',
+  'Select all': 'Tümünü seç',
+  View: 'Görünüm',
+  'Actual size': 'Gerçek boyut',
+  'Zoom in': 'Yakınlaştır',
+  'Zoom out': 'Uzaklaştır',
+  'Full screen': 'Tam ekran',
+  Window: 'Pencere',
+  Minimize: 'Simge durumuna küçült',
+  'The book is still being prepared.': 'Kitap hâlâ hazırlanıyor.',
+  'If you close the app now, this work is lost, and starts over the next time.': 'Uygulamayı şimdi kapatırsanız bu çalışma kaybolur ve bir dahaki sefere baştan başlar.',
+  'Keep the app open': 'Uygulama açık kalsın',
+  'The app stopped by mistake.': 'Uygulama bir hata yüzünden durdu.',
+  'Your books and notes are kept. A book that was still being prepared starts over.':
+    'Kitaplarınız ve notlarınız duruyor. Hazırlanması bitmemiş bir kitap baştan başlar.',
+  'Open it again': 'Yeniden aç',
+  'Close anyway': 'Yine de kapat',
 } as const;
 
 export type MessageKey = keyof typeof TURKISH;

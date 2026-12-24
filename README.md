@@ -124,11 +124,12 @@ for it:
 - **Your own API key**, from Anthropic, DeepSeek or any OpenAI-compatible service.
 - **A model on your own computer**, such as through Ollama, with no account at all. In the extension,
   Ollama may need `OLLAMA_ORIGINS` set to let the extension in.
-- **A ChatGPT Plus or Pro plan, with no API key**, in the web app only. Choose it in Settings and
-  select **Continue with ChatGPT**. It uses what your plan includes, and a long book can reach a
-  limit. It is an OpenAI preview, and needs `npm run dev`, because a small local helper holds the
-  sign-in. See [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md). Claude and Gemini
-  subscriptions cannot be used this way, because their terms do not allow it.
+- **A ChatGPT Plus or Pro plan, with no API key**, in the [desktop app](#desktop-app) or with
+  `npm run dev`, because a small local helper holds the sign-in, which an extension cannot do. Choose
+  it in Settings and select **Continue with ChatGPT**. It uses what your plan includes, and a long book
+  can reach a limit. It is an OpenAI preview. See
+  [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md). Claude and Gemini subscriptions
+  cannot be used this way, because their terms do not allow it.
 
 What else to know:
 
@@ -189,13 +190,18 @@ calling any API. See the top of [scripts/eval-llm.ts](scripts/eval-llm.ts).
 
 ### Desktop app
 
-The desktop shell is on hold while the extension comes first. It uses [Tauri](https://tauri.app),
-which needs [Rust](https://www.rust-lang.org/tools/install) and the
-[Tauri prerequisites](https://tauri.app/start/prerequisites/). It has not been compiled yet.
+The same app in a window of its own, for Windows, macOS and Linux. It is for readers who want to use an
+AI plan they already pay for, which the extension cannot do. It has not been released, and has been
+tried only on Linux. To build it and open it:
 
 ```bash
-npm run tauri dev
+npm run desktop
 ```
+
+It uses [Electron](https://www.electronjs.org), which is downloaded the first time. It keeps its books
+and notes apart from the extension's and the web app's. To check a build, `node scripts/smoke-desktop.mjs`
+opens it with an empty profile and tries the sample book, the engine and the helper. See
+[ADR-0023](docs/adr/0023-electron-desktop-app.md).
 
 ### Contributing
 

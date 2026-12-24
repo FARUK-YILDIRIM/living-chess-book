@@ -13,6 +13,7 @@
     "url": "https://github.com/FARUK-YILDIRIM/living-chess-book/issues"
   },
   "type": "module",
+  "main": "dist-desktop/main.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -22,11 +23,12 @@
     "typecheck": "tsc --noEmit",
     "eval:local": "tsx scripts/eval-local.ts",
     "eval:llm": "tsx scripts/eval-llm.ts",
-    "tauri": "tauri",
     "predev": "node scripts/copy-pdf-assets.mjs",
     "prebuild": "node scripts/copy-pdf-assets.mjs",
     "build:extension": "tsc --noEmit && node scripts/build-extension.mjs",
-    "preview:extension": "node scripts/serve-extension.mjs"
+    "preview:extension": "node scripts/serve-extension.mjs",
+    "build:desktop": "tsc --noEmit && node scripts/build-desktop.mjs",
+    "desktop": "npm run build:desktop && electron ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.5.0",
@@ -40,11 +42,11 @@
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.1.0",
-    "@tauri-apps/cli": "^2.12.4",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^45.8.2",
     "fake-indexeddb": "^6.2.7",
     "pdf-lib": "^1.17.1",
     "tsx": "^4.23.15",

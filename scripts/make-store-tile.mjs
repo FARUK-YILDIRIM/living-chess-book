@@ -17,7 +17,7 @@ g.fillRect(0, 0, WIDTH, HEIGHT);
 g.fillStyle = '#6fbfa5';
 g.fillRect(0, HEIGHT - 6, WIDTH, 6);
 
-const icon = await loadImage('src-tauri/icons/icon.png');
+const icon = await loadImage('desktop/icon.png');
 g.drawImage(icon, 32, 70, 120, 120);
 
 g.fillStyle = '#f2efe8';

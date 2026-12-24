@@ -258,6 +258,8 @@ async function readWithChatGptPlan(config: ProviderConfig, request: LineRequest)
   }
 
   const body = (await response.json().catch(() => null)) as ChatGptReadReply | null;
+  // The desktop app's helper answers at once and fills the reply in later, so stopping can land here.
+  if (request.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
   if (!body) throw new ProviderError('other', `The local sign-in helper sent a reply that could not be read (${response.status}).`);
   if ('error' in body) throw new ProviderError(body.error.kind, body.error.message, body.error.usage);
   return { text: body.text, usage: body.usage };
