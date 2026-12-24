@@ -98,6 +98,7 @@ npm run dev
 npm run build
 npm run build:extension
 npm run desktop
+npm run package:desktop
 ```
 
 ## Boundaries

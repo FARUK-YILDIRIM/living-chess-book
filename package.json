@@ -28,7 +28,8 @@
     "build:extension": "tsc --noEmit && node scripts/build-extension.mjs",
     "preview:extension": "node scripts/serve-extension.mjs",
     "build:desktop": "tsc --noEmit && node scripts/build-desktop.mjs",
-    "desktop": "npm run build:desktop && electron ."
+    "desktop": "npm run build:desktop && electron .",
+    "package:desktop": "npm run build:desktop && node scripts/package-desktop.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.5.0",
@@ -48,6 +49,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.7",
     "pdf-lib": "^1.17.1",
     "tsx": "^4.23.15",

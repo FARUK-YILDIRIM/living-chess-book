@@ -75,8 +75,10 @@ describe('signing in to GitHub', () => {
     expect(await wait(5000, account)).toEqual({ isOffered: true, isSignedIn: true, account: expect.any(String), login: 'reader', code: null, problem: null });
 
     const file = path.join(dir, 'copilot-credentials.json');
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
-    expect((await stat(dir)).mode & 0o777).toBe(0o700);
+    if (process.platform !== 'win32') {
+      expect((await stat(file)).mode & 0o777).toBe(0o600);
+      expect((await stat(dir)).mode & 0o777).toBe(0o700);
+    }
     expect(await manager().accessToken()).toBe('ghu_first');
   });
 

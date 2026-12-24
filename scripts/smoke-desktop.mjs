@@ -2,7 +2,8 @@
 // read, the engine runs, the helper answers, notes last, stopping stops, and nothing is sent anywhere.
 //
 //   node scripts/smoke-desktop.mjs                     dist-desktop/, with Electron from node_modules
-//   node scripts/smoke-desktop.mjs path/to/program     a packaged app
+//   node scripts/smoke-desktop.mjs --packed            the app in release/desktop/, from npm run package:desktop
+//   node scripts/smoke-desktop.mjs path/to/program     one installed or packed elsewhere
 //   node scripts/smoke-desktop.mjs --screenshot a.png  keeps a picture of the end
 //
 // It uses a throwaway folder for the app's data. On Linux it needs a display, such as from xvfb-run.
@@ -19,9 +20,16 @@ import { setTimeout as wait } from 'node:timers/promises';
 const args = process.argv.slice(2);
 const shotAt = args.indexOf('--screenshot');
 const [shot] = shotAt < 0 ? [] : args.splice(shotAt, 2).slice(1);
-const [given] = args;
+const given = args[0] === '--packed' ? packedProgram() : args[0];
 const program = given ? path.resolve(given) : createRequire(import.meta.url)('electron');
 const STEP_MS = 40_000;
+
+function packedProgram() {
+  const out = path.join('release', 'desktop');
+  const folder = fs.readdirSync(out).find((name) => /-unpacked$|^mac/.test(name));
+  const inside = { win32: ['Living Chess Book.exe'], darwin: ['Living Chess Book.app', 'Contents', 'MacOS', 'Living Chess Book'], linux: ['living-chess-book'] }[process.platform];
+  return path.join(out, folder, ...inside);
+}
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'living-chess-book-smoke-'));
 const home = path.join(profile, 'home');
@@ -229,13 +237,20 @@ try {
   nothingAsked();
   step('nothing is sent on opening the app, even when signed in');
 
-  // Everything is refused on the way to GitHub, so this can only fail. That it got as far as asking
-  // shows that Copilot's runtime, a program of its own, is there and starts.
-  fs.writeFileSync(path.join(home, '.config', 'chess-coach', 'copilot-credentials.json'), JSON.stringify({ account: { id: 'made-up', login: null, accessToken: 'made-up' } }));
-  const { error } = await page.run(`fetch('/local-api/copilot/models', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
-  const strangers = asked.filter((host) => host !== 'api.github.com');
-  if (!error || !asked.length || strangers.length) throw new Error(`Copilot's runtime did not ask GitHub: ${JSON.stringify(error)} ${asked.join(', ')}`);
-  step("GitHub Copilot's runtime starts, and asks only GitHub");
+  // The packed apps for Windows and macOS come without Copilot's runtime. See ADR-0025.
+  if (given && process.platform !== 'linux') {
+    const { isOffered } = await page.run(`fetch('/local-api/copilot/status', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
+    if (isOffered !== false) throw new Error('The GitHub Copilot plan is offered, but cannot work here.');
+    step('the GitHub Copilot plan is not offered, as its runtime is not in this app');
+  } else {
+    // Everything is refused on the way to GitHub, so this can only fail. That it got as far as asking
+    // shows that Copilot's runtime, a program of its own, is there and starts.
+    fs.writeFileSync(path.join(home, '.config', 'chess-coach', 'copilot-credentials.json'), JSON.stringify({ account: { id: 'made-up', login: null, accessToken: 'made-up' } }));
+    const { error } = await page.run(`fetch('/local-api/copilot/models', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
+    const strangers = asked.filter((host) => host !== 'api.github.com');
+    if (!error || !asked.length || strangers.length) throw new Error(`Copilot's runtime did not ask GitHub: ${JSON.stringify(error)} ${asked.join(', ')}`);
+    step("GitHub Copilot's runtime starts, and asks only GitHub");
+  }
 
   // Electron says that the page stopped waiting in one way only, which a new version could change. See W-7D41E2.
   if (certificate) {
@@ -259,5 +274,10 @@ try {
     server.close();
   }
   await wait(500);
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  try {
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  } catch (cause) {
+    // Windows may hold a file a little longer, which says nothing about the app.
+    console.log(`  --  ${profile} could not be deleted: ${cause.message}`);
+  }
 }

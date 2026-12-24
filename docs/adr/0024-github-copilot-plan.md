@@ -55,7 +55,8 @@ while Settings shows them.
 
 ## Consequences
 
-- The runtime adds about 260 MB to the installed app.
+- The runtime adds about 260 MB to the installed app, and for now only the Linux app has it, because of a
+  licence in the packages for Windows and macOS ([ADR-0025](0025-packaging-the-desktop-app.md)).
 - **It has not been run with a real account.** What a GitHub App must be allowed for Copilot to accept
   its tokens is not clear from GitHub's pages, and has to be tried when the app is registered.
 - A free Copilot plan includes few requests. A long book needs many, and stops at the limit with what

@@ -26,6 +26,10 @@ await build({
   build: { ssr: 'desktop/main.ts', outDir: OUT, emptyOutDir: false, copyPublicDir: false, target: 'node24', rolldownOptions: { output: { entryFileNames: 'main.js' } } },
 });
 
+// What the packed app is called, and which file starts it.
+const { name, version, description, license, homepage } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+fs.writeFileSync(path.join(OUT, 'package.json'), JSON.stringify({ name, version, description, license, homepage, author: 'Living Chess Book contributors', type: 'module', main: 'main.js', desktopName: 'living-chess-book.desktop' }, null, 2));
+
 // The app is GPL-3.0-or-later, and its licence goes with every copy.
 fs.copyFileSync('LICENSE', path.join(OUT, 'LICENSE'));
 fs.writeFileSync(path.join(OUT, 'THIRD_PARTY_NOTICES.txt'), thirdPartyNotices([...packages]));

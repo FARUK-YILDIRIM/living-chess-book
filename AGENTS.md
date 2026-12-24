@@ -16,6 +16,7 @@ npm run build     # typecheck, then a production build in dist/
 npm run build:extension    # the extension: dist-extension/ for Chrome and Edge, dist-extension-firefox/, and zips in release/
 npm run desktop   # build the desktop app into dist-desktop/ and open it
 npm run build:desktop      # only build it. node scripts/smoke-desktop.mjs then tries the built app
+npm run package:desktop    # an installer for this system in release/desktop/. Add --packed to the smoke test to try it
 npm run preview:extension  # those pages at http://localhost:5184, with the extension's security policy
 ```
 
@@ -25,7 +26,8 @@ which git ignores.
 The browser extension is how the app reaches most readers ([ADR-0021](docs/adr/0021-browser-extension.md),
 and [ADR-0022](docs/adr/0022-firefox-extension.md) for Firefox). The desktop app in Electron is for
 readers who want to use an AI plan, which an extension cannot do
-([ADR-0023](docs/adr/0023-electron-desktop-app.md)). All of them are the same page.
+([ADR-0023](docs/adr/0023-electron-desktop-app.md)), and [releasing-desktop.md](docs/releasing-desktop.md) says how
+it is packed. All of them are the same page.
 
 ## How work is done
 
@@ -100,6 +102,7 @@ changes need none. Records are history: one that no longer holds is marked `supe
 | `scripts` | Measuring scripts, asset copying, and building and trying the extension and the desktop app |
 | `extension` | The extension's own files, such as the script that opens the app in a tab |
 | `docs` | SPEC, PLAN, ADRs and measured results |
+| `.github/workflows` | Packs the desktop app on each system and tries it. It publishes nothing |
 | `docs/store` | The Chrome Web Store and Firefox Add-ons listings, their screenshots and promo tile |
 | `docs/images` | Images for the README, taken from the sample book only |
 | `docs/why` | Why Trail records, for decisions inside the code ([.why.json](.why.json)) |

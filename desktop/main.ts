@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, net, protocol, session, shell } from 'electron';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createChatGptApi } from '../server/chatgpt/helper.ts';
@@ -167,14 +168,16 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const dir = defaultCredentialDir();
+    // A packaged app carries it beside its own files, since a program cannot be started from inside them.
+    const runtime = path.join(process.resourcesPath, 'copilot-runtime');
     apis = [
       createChatGptApi({ dir, openBrowser: openOutside }),
       createCopilotApi({
         dir,
-        clientId: gitHubClientId(),
+        // Without the runtime, as in the apps for Windows and macOS, the plan is not offered. See ADR-0025.
+        clientId: !app.isPackaged || existsSync(runtime) ? gitHubClientId() : '',
         appVersion: app.getVersion(),
-        // A packaged app carries the runtime beside its own files, since a program cannot be started from inside them.
-        ...(app.isPackaged ? { packageDir: path.join(process.resourcesPath, 'copilot-runtime') } : {}),
+        ...(app.isPackaged ? { packageDir: runtime } : {}),
       }),
     ];
     protocol.handle(APP_SCHEME, serve);

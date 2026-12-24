@@ -131,7 +131,7 @@ for it:
   [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md).
 - **A GitHub Copilot plan, with no API key**, in the same places. You type a short code at GitHub, and the
   app asks for no access to your repositories. A free plan includes little. It is offered once the
-  project has registered its app at GitHub. See [ADR-0024](docs/adr/0024-github-copilot-plan.md).
+  project has registered its app at GitHub, and for now not in the apps for Windows and macOS. See [ADR-0024](docs/adr/0024-github-copilot-plan.md).
 
 Claude and Gemini subscriptions cannot be used this way, because their terms do not allow it.
 
@@ -203,10 +203,17 @@ tried only on Linux. To build it and open it:
 npm run desktop
 ```
 
+To make an installer for the system you are on, which goes into `release/desktop/`:
+
+```bash
+npm run package:desktop
+```
+
 It uses [Electron](https://www.electronjs.org), which is downloaded the first time. It keeps its books
 and notes apart from the extension's and the web app's. To check a build, `node scripts/smoke-desktop.mjs`
 opens it with an empty profile and tries the sample book, the engine and the helper. See
-[ADR-0023](docs/adr/0023-electron-desktop-app.md).
+[ADR-0023](docs/adr/0023-electron-desktop-app.md), and
+[releasing-desktop.md](docs/releasing-desktop.md) for installers and certificates.
 
 ### Contributing
 
