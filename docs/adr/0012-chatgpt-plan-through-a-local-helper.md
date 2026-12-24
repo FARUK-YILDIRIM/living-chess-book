@@ -72,3 +72,5 @@ The desktop app carries the helper ([ADR-0023](0023-electron-desktop-app.md)), s
 needs the source to use a plan. There it has no port, and answers only the app's own page. It is the
 same code in both places. OpenAI's terms and brand rules still have to be read by a person before a
 build is released, since their pages could not be opened this time either.
+
+A GitHub Copilot plan can be used in the same way ([ADR-0024](0024-github-copilot-plan.md)).

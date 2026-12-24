@@ -2,6 +2,8 @@ import { app, BrowserWindow, dialog, net, protocol, session, shell } from 'elect
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createChatGptApi } from '../server/chatgpt/helper.ts';
+import { createCopilotApi } from '../server/copilot/helper.ts';
+import { gitHubClientId } from '../server/copilot/registration.ts';
 import { defaultCredentialDir } from '../server/chatgpt/credentials.ts';
 import { answerAppRequest, type AppRequest, type LocalApi } from '../server/localApi.ts';
 import { pickLanguage, translate, type Language } from '../src/app/i18n.ts';
@@ -12,6 +14,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_ROOT = path.join(HERE, 'app');
 /** Long enough for a helper to finish what must not be cut short, and short enough not to look stuck. */
 const QUIT_WAIT_MS = 5000;
+/** All the app asks of the browser inside it: to keep books when space runs short, and to copy a sign-in code. */
+const PERMISSIONS = ['persistent-storage', 'clipboard-sanitized-write'];
 
 // A page served as a file has no storage of its own, and cannot start the workers the app needs.
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
@@ -162,15 +166,24 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   void app.whenReady().then(() => {
-    apis = [createChatGptApi({ dir: defaultCredentialDir(), openBrowser: openOutside })];
+    const dir = defaultCredentialDir();
+    apis = [
+      createChatGptApi({ dir, openBrowser: openOutside }),
+      createCopilotApi({
+        dir,
+        clientId: gitHubClientId(),
+        appVersion: app.getVersion(),
+        // A packaged app carries the runtime beside its own files, since a program cannot be started from inside them.
+        ...(app.isPackaged ? { packageDir: path.join(process.resourcesPath, 'copilot-runtime') } : {}),
+      }),
+    ];
     protocol.handle(APP_SCHEME, serve);
     // Chromium would fetch its spelling dictionaries from Google as it starts, which no reader agreed
     // to. Turning the checker off for the window alone does not stop that.
     session.defaultSession.setSpellCheckerEnabled(false);
     session.defaultSession.setSpellCheckerLanguages([]);
-    // Keeping books when space runs short is all the app asks of the browser inside it.
-    session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === 'persistent-storage'));
-    session.defaultSession.setPermissionCheckHandler((_contents, permission) => permission === 'persistent-storage');
+    session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => callback(PERMISSIONS.includes(permission)));
+    session.defaultSession.setPermissionCheckHandler((_contents, permission) => PERMISSIONS.includes(permission));
     createWindow();
     app.on('activate', () => {
       if (!mainWindow) createWindow();

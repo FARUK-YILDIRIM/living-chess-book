@@ -9,7 +9,7 @@ for what it must do.
 
 ```bash
 npm ci            # install
-npm run dev       # the app at http://localhost:5183, with the local ChatGPT helper
+npm run dev       # the app at http://localhost:5183, with the local helper for AI plans
 npm test          # all tests, with Vitest
 npm run typecheck # TypeScript, no output
 npm run build     # typecheck, then a production build in dist/
@@ -94,7 +94,7 @@ changes need none. Records are history: one that no longer holds is marked `supe
 | `src/pdf`, `src/analysis` | Reading PDFs, and analyzing a book in a worker |
 | `src/llm` | Providers, prompts, cost and time estimates, AI reading |
 | `src/app` | The React app. `App.tsx` wires the screen together |
-| `server` | The local helper that holds the sign-in to a ChatGPT plan, run by the desktop app and by `npm run dev` |
+| `server` | The local helper that holds the sign-in to a ChatGPT or GitHub Copilot plan, run by the desktop app and by `npm run dev` |
 | `desktop` | The desktop app's own code: its window, its address and its menu |
 | `tests` | Vitest tests, named after what they cover |
 | `scripts` | Measuring scripts, asset copying, and building and trying the extension and the desktop app |

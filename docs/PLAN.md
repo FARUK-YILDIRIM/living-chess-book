@@ -42,6 +42,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 36 | A Firefox package with Firefox's data consent beside the app's own, for AI reading and the coach ([ADR-0022](adr/0022-firefox-extension.md)) | Tested. Loaded into Firefox 142 without a window: the sample book, the fix editor, and the coach's consent, granted from a real click and refused from a scripted one. Not tried: AI reading's box, a question sent, Firefox's own prompt seen by a person, the build on Linux |
 | 37 | Version 0.1.3, with rows 36 and the engine kept from impossible material, for the Chrome Web Store and Firefox Add-ons ([ADR-0022](adr/0022-firefox-extension.md)) | Both packages built and loaded without a window, in Chrome and in Firefox 160: the sample book's misread first diagram says it cannot occur, and the engine runs from its moves. Listed on Firefox Add-ons by 2026-11-16. The owner kept 0.1.2 in the Chrome Web Store, to send the next version there |
 | 38 | A desktop app in Electron, with the ChatGPT helper inside it and no port ([ADR-0023](adr/0023-electron-desktop-app.md)) | Tested, and tried on Linux in a real window: the sample book, the engine, a note kept over a restart, an analysis saved to a file, the question before closing, a page that crashes, stopping a request, a wide and a narrow window, and that nothing on the network is reached. Not tried: Windows, macOS, a real ChatGPT account |
+| 39 | A GitHub Copilot plan for AI reading and the coach, in the desktop app and `npm run dev` ([ADR-0024](adr/0024-github-copilot-plan.md)) | Tested. GitHub's own runtime was run against a stand-in for GitHub: an answer, a cut-off one, a reached limit, an ended sign-in, stopping at any moment, three at once, after a crash, and closing the app in the middle, with nothing of the book left on disk. Settings tried in a wide and a narrow window, and the runtime started from the built app. Not tried: a real account, which needs the project's app registered at GitHub first |
 
 ## Open items
 
@@ -53,14 +54,20 @@ Each task is one commit or more, with tests first where the logic is pure.
 - Find out why a DeepSeek reply could not be read, and retry such a failure once.
 - Sign in with a real ChatGPT account, and measure accuracy with its models.
 - Read OpenAI's Sign in with ChatGPT terms, which could not be opened while building this, before anything is distributed.
+- Register the project's GitHub App, with device flow on and no access to repositories, and put its client ID in
+  `server/copilot/registration.ts`. Until then the GitHub Copilot plan is not offered. Then sign in with a
+  real account, and measure accuracy with its models.
+- Ask Anthropic in writing whether the desktop app may start a reader's own Claude Code.
+- Tell two ChatGPT accounts apart for consent when OpenAI gives no email for them, as is done for GitHub.
+- Leave out, or serve with fewer images, the Copilot models that take only one image in a request.
 - Use OpenAI's approved button assets, after checking its brand rules.
 - Let a reader choose among saved ChatGPT accounts, as OpenAI suggests. The helper keeps their registrations, but the app shows one.
 - Have a person check a sample of the reference lines, which a model read.
 - Read side lines with AI as well. Only main lines are read now.
 - Stretches of text over more than three pages are left out of AI reading.
-- Store keys and the ChatGPT sign-in in the operating system's keychain in the desktop app.
+- Store keys and the sign-ins to plans in the operating system's keychain in the desktop app.
 - Decide how a reader of the desktop app learns of a new version, since it does not look for one.
-- Follow the computer's proxy settings in the desktop app's requests to OpenAI.
+- Follow the computer's proxy settings in the desktop app's requests to OpenAI and GitHub.
 - Tell readers of the extension that the desktop app can use their plan, once it is released.
 - Text printed sideways on an upright page gets a wrong crop.
 - Try more digital books. Only one has been measured, and its page layouts shaped the reader.

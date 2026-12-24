@@ -5,6 +5,7 @@ import { estimateJobs, estimateMinutes, PARALLEL_REQUESTS, priceOf } from '../ll
 import { createReader } from '../llm/providers';
 import { runRepairs, type RepairTally } from '../llm/runRepairs';
 import { CHATGPT_USAGE_URL } from '../llm/chatgptProtocol';
+import { COPILOT_USAGE_URL } from '../llm/copilotProtocol';
 import { askBrowserConsent, clearConsentProblem, dataFor, DECLINED, hasBrowserConsent, readWhileAllowed, WITHDRAWN } from './browserConsent';
 import { useI18n } from './I18nContext';
 import type { ResolvedProvider } from '../llm/settings';
@@ -156,10 +157,10 @@ export function AiPanel({ isVisible, analysisRun, overlay, getWords, renderJob, 
           {t('Change')}
         </button>
       </div>
-      {provider.usesChatGptPlan && (
+      {provider.plan && (
         <p className="hint">
-          {t('Using ChatGPT plan.')}{' '}
-          <a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer">
+          {provider.plan === 'chatgpt' ? t('Using ChatGPT plan.') : t('Using your GitHub Copilot plan.')}{' '}
+          <a href={provider.plan === 'chatgpt' ? CHATGPT_USAGE_URL : COPILOT_USAGE_URL} target="_blank" rel="noreferrer">
             {t('Manage usage')}
           </a>
         </p>
@@ -191,9 +192,11 @@ export function AiPanel({ isVisible, analysisRun, overlay, getWords, renderJob, 
                 {t('{jobs} stretches of text, about {images} images', { jobs: jobs.length, images: pageCount })}
               </li>
               <li>
-                {provider.usesChatGptPlan
+                {provider.plan === 'chatgpt'
                   ? t('This uses what your ChatGPT plan includes. A long book can reach its limit, and you can continue later.')
-                  : estimate.dollars === null
+                  : provider.plan === 'copilot'
+                    ? t('Each stretch counts towards what your GitHub Copilot plan includes. A free plan includes little, so a long book can reach its limit. You can continue later.')
+                    : estimate.dollars === null
                     ? t('No price known for this model. About {input} tokens in and {output} out.', {
                         input: estimate.inputTokens.toLocaleString(language),
                         output: estimate.outputTokens.toLocaleString(language),

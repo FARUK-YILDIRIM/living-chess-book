@@ -1,25 +1,10 @@
-import { CHATGPT_API, type ChatGptReadRequest, type ChatGptSignInRequest } from '../../src/llm/chatgptProtocol.ts';
-import { nodeMiddleware, type LocalAnswer, type LocalApi, type LocalRequest } from '../localApi.ts';
+import { CHATGPT_API, type ChatGptSignInRequest } from '../../src/llm/chatgptProtocol.ts';
+import { failed, nodeMiddleware, type LocalAnswer, type LocalApi, type LocalRequest } from '../localApi.ts';
+import { readRequestFrom } from '../readRequest.ts';
 import { ChatGptAccountManager, type AccountOptions } from './account.ts';
 import { ChatGptClient, ChatGptRequestError } from './responses.ts';
 
 export { isFromThisApp, isOnThisComputer } from '../localApi.ts';
-
-const MAX_IMAGES = 10;
-const MODEL = /^[\w.:-]{1,128}$/;
-const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
-
-function readRequestFrom(body: unknown): ChatGptReadRequest | null {
-  const { model, system, prompt, images, freeText } = (body ?? {}) as Record<string, unknown>;
-  if (typeof model !== 'string' || !MODEL.test(model)) return null;
-  if (typeof system !== 'string' || typeof prompt !== 'string') return null;
-  // Reading a line always needs its picture, and a coach's answer has none.
-  if (!Array.isArray(images) || images.length > MAX_IMAGES || (!images.length && freeText !== true)) return null;
-  if (!images.every((image) => typeof image === 'string' && BASE64.test(image))) return null;
-  return { model, system, prompt, images: images as string[], ...(freeText === true ? { freeText: true } : {}) };
-}
-
-const failed = (status: number, kind: string, message: string, usage: unknown = null): LocalAnswer => ({ status, body: { error: { kind, message, usage } } });
 
 export type HelperOptions = AccountOptions;
 

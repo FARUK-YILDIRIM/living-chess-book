@@ -1,18 +1,18 @@
 import { useEffect } from 'react';
-import { CHATGPT_USAGE_URL } from '../llm/chatgptProtocol';
+import { CHATGPT_API, CHATGPT_USAGE_URL, type ChatGptModel } from '../llm/chatgptProtocol';
 import { CHATGPT_PLAN } from '../llm/settings';
 import { useI18n } from './I18nContext';
 import type { AiSettingsControl } from './useAiSettings';
-import { useChatGptModels } from './useChatGptAccount';
+import { usePlanModels } from './usePlanAccount';
 
 /** Connects a ChatGPT plan. The wording follows OpenAI's guidelines for this kind of sign-in. */
 export function ChatGptSection({ ai }: { ai: AiSettingsControl }) {
   const { t, tm } = useI18n();
   const { settings, change, chatGpt } = ai;
   const { status, isAvailable, signIn, cancelSignIn, signOut, refresh } = chatGpt;
-  const { models, modelProblem } = useChatGptModels(status);
   const selected = settings.otherModels[CHATGPT_PLAN] ?? '';
   const isReady = status.isSignedIn && status.isPlanEnabled;
+  const { models, modelProblem } = usePlanModels<ChatGptModel>(CHATGPT_API, isReady ? (status.email ?? '') : null);
 
   // A sign-in can end at any time, and this is where a reader comes to check.
   useEffect(refresh, [refresh]);

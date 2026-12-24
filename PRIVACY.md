@@ -69,6 +69,16 @@ and the coach need straight to OpenAI, after the same consent as above. When you
 a random number that stands for this computer, as OpenAI asks, and when you open Settings with the plan
 chosen it asks OpenAI which models your plan has. Signing out ends the sign-in at OpenAI.
 
+A GitHub Copilot plan works in the same way, where the app offers it. You type a code from the app on
+GitHub's own page, and the app asks for no access to your repositories. It keeps the sign-in, with the
+name of your GitHub account, in the same folder. What AI reading and the coach need goes straight to
+GitHub, after the same consent, and with it the date and time, the app's name and version, and a random
+number that stands for this computer. GitHub's own program, which the app runs for this, keeps each
+question in a folder there while it is answered, and the app deletes it as soon as that ends. Signing out
+deletes the sign-in and all that program kept. To end it at GitHub
+as well, use the link in Settings, or GitHub's page of
+[authorized apps](https://github.com/settings/apps/authorizations).
+
 It keeps your books, notes and settings in a folder named `org.livingchessbook.app`, where your system
 keeps the data of apps. Uninstalling the app can leave this folder and the sign-in behind, so sign out
 first, and delete the folders if you want nothing left.
@@ -78,8 +88,8 @@ you sign in to a plan, look at its settings, or agree to send something.
 
 ## The web app
 
-Run from its source with `npm run dev`, the app can use a ChatGPT plan in the same way, and keeps the
-sign-in in the same place. The extension cannot.
+Run from its source with `npm run dev`, the app can use these plans in the same way, and keeps the
+sign-ins in the same place. The extension cannot.
 
 ## Changes and contact
 

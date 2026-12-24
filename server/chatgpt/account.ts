@@ -106,6 +106,7 @@ export class ChatGptAccountManager {
   private signInQueue: Promise<unknown> = Promise.resolve();
   /** Rotating refresh tokens can be spent only once, so refreshes run one at a time. */
   private refreshing: Promise<string> | null = null;
+  private isClosed = false;
   /** Reads and writes of the file also run one at a time. */
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -178,6 +179,7 @@ export class ChatGptAccountManager {
 
   /** A token being renewed is waited for: the old one is spent, so losing the new one would end the sign-in. */
   async close(): Promise<void> {
+    this.isClosed = true;
     this.cancelSignIn();
     await this.refreshing?.catch(() => {});
     await this.queue;
@@ -386,6 +388,8 @@ export class ChatGptAccountManager {
   }
 
   private refresh(account: ChatGptAccount): Promise<string> {
+    // Closing waits for a renewal under way, and could not wait for one that starts after it.
+    if (this.isClosed) return Promise.reject(new ChatGptAuthError('Please sign in with ChatGPT in Settings.'));
     this.refreshing ??= this.runRefresh(account).finally(() => {
       this.refreshing = null;
     });

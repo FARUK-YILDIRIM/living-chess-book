@@ -141,6 +141,12 @@ export function App() {
   const [foundMoves, setFoundMoves] = useState<number | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const ai = useAiSettings();
+  const refreshChatGpt = ai.chatGpt.refresh;
+  const refreshCopilot = ai.copilot.refresh;
+  const refreshPlans = useCallback(() => {
+    refreshChatGpt();
+    refreshCopilot();
+  }, [refreshChatGpt, refreshCopilot]);
   const notebook = useNotebook(book?.hash ?? null);
   const isWide = useMediaQuery(NOTEBOOK_COLUMN_QUERY);
   const [isNotebookOpen, setIsNotebookOpen] = useState(() => isWide && readSetting(NOTEBOOK_HIDDEN) !== 'yes');
@@ -1588,7 +1594,7 @@ export function App() {
                 analysisRun={analysisRun}
                 overlay={overlay}
                 provider={ai.resolved}
-                onRunEnded={ai.chatGpt.refresh}
+                onRunEnded={refreshPlans}
                 onSettings={() => setIsSettingsOpen(true)}
                 getWords={getWords}
                 renderJob={(job) => renderJob(book.pdf, job)}

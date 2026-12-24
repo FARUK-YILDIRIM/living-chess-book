@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { ANTHROPIC_MODELS, OPENAI_COMPATIBLE_PRESETS } from '../llm/providers';
-import { ANTHROPIC, CHATGPT_PLAN, CUSTOM, PROVIDERS } from '../llm/settings';
+import { ANTHROPIC, CHATGPT_PLAN, COPILOT_PLAN, CUSTOM, PLANS, PROVIDERS } from '../llm/settings';
 import { ChatGptSection } from './ChatGptSection';
+import { CopilotSection } from './CopilotSection';
 import { LANGUAGES, type Language } from './i18n';
 import { useI18n } from './I18nContext';
 import type { AiSettingsControl } from './useAiSettings';
@@ -19,7 +20,12 @@ export function SettingsDialog({ ai, onClose }: { ai: AiSettingsControl; onClose
   }, []);
 
   const urlProblem = provider === CUSTOM && settings.customUrl ? resolved.problem : null;
-  const isChatGpt = provider === CHATGPT_PLAN;
+  const isPlan = PLANS.includes(provider);
+  /** A build that cannot use a plan does not offer it, unless it was chosen before. */
+  const isOffered = (name: string) => {
+    if (IS_EXTENSION) return !PLANS.includes(name);
+    return name !== COPILOT_PLAN || provider === COPILOT_PLAN || ai.copilot.status.isOffered;
+  };
   const preset = OPENAI_COMPATIBLE_PRESETS.find((p) => p.name === provider);
 
   return (
@@ -46,7 +52,7 @@ export function SettingsDialog({ ai, onClose }: { ai: AiSettingsControl; onClose
         <label className="field">
           {t('Provider')}
           <select value={provider} onChange={(event) => change({ provider: event.target.value })}>
-            {PROVIDERS.filter((name) => !(IS_EXTENSION && name === CHATGPT_PLAN)).map((name) => (
+            {PROVIDERS.filter(isOffered).map((name) => (
               <option key={name} value={name}>
                 {tm(name)}
               </option>
@@ -67,9 +73,10 @@ export function SettingsDialog({ ai, onClose }: { ai: AiSettingsControl; onClose
           </label>
         )}
 
-        {isChatGpt && <ChatGptSection ai={ai} />}
+        {provider === CHATGPT_PLAN && <ChatGptSection ai={ai} />}
+        {provider === COPILOT_PLAN && <CopilotSection ai={ai} />}
 
-        {isChatGpt ? null : provider === ANTHROPIC ? (
+        {isPlan ? null : provider === ANTHROPIC ? (
           <label className="field">
             {t('Model')}
             <select value={settings.anthropicModel} onChange={(event) => change({ anthropicModel: event.target.value })}>
@@ -100,7 +107,7 @@ export function SettingsDialog({ ai, onClose }: { ai: AiSettingsControl; onClose
           </label>
         )}
 
-        {!isChatGpt && (
+        {!isPlan && (
           <>
         <label className="field">
           {resolved.needsKey ? t('{provider} API key', { provider: tm(provider) }) : t('{provider} API key, if this server needs one', { provider: tm(provider) })}
@@ -134,7 +141,7 @@ export function SettingsDialog({ ai, onClose }: { ai: AiSettingsControl; onClose
         )}
 
         <div className="settings-actions">
-          {isChatGpt ? (
+          {isPlan ? (
             <span />
           ) : (
             <button type="button" className="quiet" onClick={forgetKeys}>

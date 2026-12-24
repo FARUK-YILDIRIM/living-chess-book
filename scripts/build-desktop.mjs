@@ -16,12 +16,13 @@ fs.rmSync(OUT, { recursive: true, force: true });
 const packages = new Set(await buildPage('desktop', PAGE));
 checkContents(PAGE);
 
-// Bundled whole, so that the app carries no node_modules. Electron itself is what runs it.
+// Bundled whole, so that the app carries no node_modules. Electron itself is what runs it, and koffi is
+// for a way of running Copilot's runtime that the app does not use.
 await build({
   configFile: false,
   logLevel: 'warn',
   plugins: [collectPackages(packages)],
-  ssr: { noExternal: true, external: ['electron'] },
+  ssr: { noExternal: true, external: ['electron', 'koffi'] },
   build: { ssr: 'desktop/main.ts', outDir: OUT, emptyOutDir: false, copyPublicDir: false, target: 'node24', rolldownOptions: { output: { entryFileNames: 'main.js' } } },
 });
 

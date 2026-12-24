@@ -1,4 +1,5 @@
-import type { ChatGptErrorKind, ChatGptModel, ChatGptReadRequest, ChatGptUsage } from '../../src/llm/chatgptProtocol.ts';
+import type { ChatGptModel } from '../../src/llm/chatgptProtocol.ts';
+import type { PlanErrorKind, PlanReadRequest, PlanUsage } from '../../src/llm/planProtocol.ts';
 import { LINE_REPLY_SCHEMA } from '../../src/llm/prompt.ts';
 import { ChatGptAuthError, type ChatGptAccountManager } from './account.ts';
 
@@ -7,10 +8,10 @@ const TIMEOUT_MS = 180_000;
 
 export class ChatGptRequestError extends Error {
   override readonly name = 'ChatGptRequestError';
-  readonly kind: ChatGptErrorKind;
-  readonly usage: ChatGptUsage;
+  readonly kind: PlanErrorKind;
+  readonly usage: PlanUsage;
 
-  constructor(kind: ChatGptErrorKind, message: string, usage: ChatGptUsage = null) {
+  constructor(kind: PlanErrorKind, message: string, usage: PlanUsage = null) {
     super(message);
     this.kind = kind;
     this.usage = usage;
@@ -20,7 +21,7 @@ export class ChatGptRequestError extends Error {
 const USAGE_LIMIT_MESSAGE = 'You have reached a usage limit for your ChatGPT plan or for this app. What was read is kept. You can continue later, or see Manage usage.';
 
 /** What each documented code means for what the reader should do next. */
-function errorFor(code: string | null, status: number, requestId: string | null, usage: ChatGptUsage, param: string | null = null): ChatGptRequestError {
+function errorFor(code: string | null, status: number, requestId: string | null, usage: PlanUsage, param: string | null = null): ChatGptRequestError {
   const reference = requestId ? ` (request ${requestId})` : '';
   // For diagnosis, as OpenAI asks. Never the body, and never a header with a token.
   console.warn(`[chatgpt] request failed: status=${status} code=${code ?? 'none'} param=${param ?? 'none'} request=${requestId ?? 'none'}`);
@@ -85,14 +86,14 @@ interface StreamEvent {
   };
 }
 
-function usageOf(event: StreamEvent): ChatGptUsage {
+function usageOf(event: StreamEvent): PlanUsage {
   const input = event.response?.usage?.input_tokens;
   const output = event.response?.usage?.output_tokens;
   return typeof input === 'number' && typeof output === 'number' ? { input, output } : null;
 }
 
 /** Reads the stream. Only `response.completed` counts as success. */
-async function readStream(response: Response, requestId: string | null): Promise<{ text: string; usage: ChatGptUsage }> {
+async function readStream(response: Response, requestId: string | null): Promise<{ text: string; usage: PlanUsage }> {
   if (!response.body) throw new ChatGptRequestError('other', 'OpenAI sent an empty reply.');
   const decoder = new TextDecoder();
   const reader = response.body.getReader();
@@ -100,7 +101,7 @@ async function readStream(response: Response, requestId: string | null): Promise
   let text = '';
   let wasRefused = false;
 
-  const handle = (line: string): { text: string; usage: ChatGptUsage } | null => {
+  const handle = (line: string): { text: string; usage: PlanUsage } | null => {
     if (!line.startsWith('data:')) return null;
     const data = line.slice(5).trim();
     if (!data || data === '[DONE]') return null;
@@ -205,7 +206,7 @@ export class ChatGptClient {
     );
   }
 
-  async read(request: ChatGptReadRequest, signal?: AbortSignal): Promise<{ text: string; usage: ChatGptUsage }> {
+  async read(request: PlanReadRequest, signal?: AbortSignal): Promise<{ text: string; usage: PlanUsage }> {
     // Covers a slow renewal of the sign-in too, which is why it starts here.
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;

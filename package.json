@@ -41,6 +41,7 @@
     "stockfish": "19.0.1"
   },
   "devDependencies": {
+    "@microsoft/copilot-sdk": "^2.0.16",
     "@napi-rs/canvas": "^1.1.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

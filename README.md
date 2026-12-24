@@ -118,7 +118,7 @@ press C to open its window, or select text on the page and choose **Explain**.
 ### AI reading
 
 This is optional and off until you start it. Choose a provider in Settings, then start it from
-**Fix the reading** in a book's menu, or choose it when you add a book. There are three ways to pay
+**Fix the reading** in a book's menu, or choose it when you add a book. There are four ways to pay
 for it:
 
 - **Your own API key**, from Anthropic, DeepSeek or any OpenAI-compatible service.
@@ -128,8 +128,12 @@ for it:
   `npm run dev`, because a small local helper holds the sign-in, which an extension cannot do. Choose
   it in Settings and select **Continue with ChatGPT**. It uses what your plan includes, and a long book
   can reach a limit. It is an OpenAI preview. See
-  [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md). Claude and Gemini subscriptions
-  cannot be used this way, because their terms do not allow it.
+  [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md).
+- **A GitHub Copilot plan, with no API key**, in the same places. You type a short code at GitHub, and the
+  app asks for no access to your repositories. A free plan includes little. It is offered once the
+  project has registered its app at GitHub. See [ADR-0024](docs/adr/0024-github-copilot-plan.md).
+
+Claude and Gemini subscriptions cannot be used this way, because their terms do not allow it.
 
 What else to know:
 
@@ -143,10 +147,11 @@ What else to know:
 - **How replies are checked:** every move must be legal from the diagram, and is matched with
   the words on the page. A move with no match goes to the Check tab. Your own corrections are
   never replaced.
-- **Your ChatGPT sign-in:** kept in `~/.config/chess-coach/` (named before the project was),
-  readable only by you. The app's pages never see it. Signing out ends it at OpenAI.
+- **Your sign-in to a plan:** kept in `~/.config/chess-coach/` (named before the project was),
+  readable only by you. The app's pages never see it. Signing out ends it at OpenAI. For GitHub it
+  forgets the sign-in here, and Settings links to the page where you can end it there.
 - **Limits:** it reads main lines only. Only DeepSeek's API has run it, on a sample, and not a real
-  ChatGPT account.
+  ChatGPT or GitHub Copilot account.
 
 ## Develop
 

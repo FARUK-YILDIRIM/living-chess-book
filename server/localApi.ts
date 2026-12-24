@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { CHATGPT_HEADER } from '../src/llm/chatgptProtocol.ts';
+import { LOCAL_API_HEADER } from '../src/llm/planProtocol.ts';
 
 const MAX_BODY_BYTES = 40 * 1024 * 1024;
 
@@ -37,7 +37,9 @@ function routeOf(api: LocalApi, url: string): string | null {
   return path.slice(api.address.length);
 }
 
-const REFUSED: LocalAnswer = { status: 403, body: { error: { kind: 'other', message: 'Only this app may use this helper.', usage: null } } };
+export const failed = (status: number, kind: string, message: string, usage: unknown = null): LocalAnswer => ({ status, body: { error: { kind, message, usage } } });
+
+const REFUSED = failed(403, 'other', 'Only this app may use this helper.');
 
 const LOCAL_HOST_NAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -53,7 +55,7 @@ function hostName(value: string): string {
 export function isFromThisApp(req: Pick<IncomingMessage, 'headers'>): boolean {
   const { host, origin } = req.headers;
   if (!host || !LOCAL_HOST_NAMES.has(hostName(host))) return false;
-  if (req.headers[CHATGPT_HEADER] !== '1') return false;
+  if (req.headers[LOCAL_API_HEADER] !== '1') return false;
   if (!origin) return true;
   try {
     return new URL(origin).host === host;
@@ -136,7 +138,7 @@ export async function answerAppRequest(apis: readonly LocalApi[], request: AppRe
     const route = routeOf(api, pathname);
     if (route === null) continue;
     const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
-    if (request.initiatorOrigin !== appOrigin || request.headers.get(CHATGPT_HEADER) !== '1') {
+    if (request.initiatorOrigin !== appOrigin || request.headers.get(LOCAL_API_HEADER) !== '1') {
       return new Response(JSON.stringify(REFUSED.body), { status: REFUSED.status, headers });
     }
     const controller = new AbortController();

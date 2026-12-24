@@ -53,6 +53,10 @@ describe('translateMessage', () => {
       'server/chatgpt/account.ts',
       'server/chatgpt/responses.ts',
       'server/chatgpt/helper.ts',
+      'server/copilot/account.ts',
+      'server/copilot/errors.ts',
+      'server/copilot/runtime.ts',
+      'server/copilot/helper.ts',
     ];
     const messages = new Set<string>();
     const pattern = /(?:'|`)((?:[A-Z][a-z']*|OpenAI's)(?: [^'`\n]*)?[.!])(?:'|`)|"((?:[A-Z][a-z]*)(?: [^"\n]*)?\.)"/g;

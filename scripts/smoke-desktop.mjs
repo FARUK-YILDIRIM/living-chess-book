@@ -229,6 +229,14 @@ try {
   nothingAsked();
   step('nothing is sent on opening the app, even when signed in');
 
+  // Everything is refused on the way to GitHub, so this can only fail. That it got as far as asking
+  // shows that Copilot's runtime, a program of its own, is there and starts.
+  fs.writeFileSync(path.join(home, '.config', 'chess-coach', 'copilot-credentials.json'), JSON.stringify({ account: { id: 'made-up', login: null, accessToken: 'made-up' } }));
+  const { error } = await page.run(`fetch('/local-api/copilot/models', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
+  const strangers = asked.filter((host) => host !== 'api.github.com');
+  if (!error || !asked.length || strangers.length) throw new Error(`Copilot's runtime did not ask GitHub: ${JSON.stringify(error)} ${asked.join(', ')}`);
+  step("GitHub Copilot's runtime starts, and asks only GitHub");
+
   // Electron says that the page stopped waiting in one way only, which a new version could change. See W-7D41E2.
   if (certificate) {
     await page.run(`(() => { window.stop = new AbortController(); fetch('/local-api/chatgpt/read', { method: 'POST', signal: window.stop.signal, headers: { 'x-living-chess-book': '1', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'm', system: 's', prompt: 'p', images: [], freeText: true }) }).catch(() => {}); return true; })()`);

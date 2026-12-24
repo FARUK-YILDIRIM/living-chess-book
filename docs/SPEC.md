@@ -50,7 +50,8 @@ who love chess.
 - A browser extension for Chrome, Edge and Firefox ([ADR-0021](adr/0021-browser-extension.md),
   [ADR-0022](adr/0022-firefox-extension.md)).
 - A desktop app for Windows, macOS and Linux, in which AI reading and the coach can use a plan the
-  reader already pays for, instead of an API key ([ADR-0023](adr/0023-electron-desktop-app.md)).
+  reader already pays for, instead of an API key ([ADR-0023](adr/0023-electron-desktop-app.md)): ChatGPT, and GitHub Copilot
+  ([ADR-0024](adr/0024-github-copilot-plan.md)).
 
 ## Out of scope
 

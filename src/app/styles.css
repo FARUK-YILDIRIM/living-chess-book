@@ -932,6 +932,14 @@ button:disabled {
   border-radius: 8px;
 }
 
+/* Large, since it is read here and typed at GitHub. */
+.sign-in-code {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
 /* First-use hint */
 .first-hint {
   display: flex;

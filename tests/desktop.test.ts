@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { callHelper } from '../src/app/callHelper';
 import { APP_CSP, APP_ORIGIN, DATA_FOLDER, fileForAddress, isAppPage, isWebLink } from '../desktop/appAddress';
 import { answerAppRequest, type AppRequest, type LocalApi, type LocalRequest } from '../server/localApi';
-import { CHATGPT_HEADER } from '../src/llm/chatgptProtocol';
+import { LOCAL_API_HEADER } from '../src/llm/planProtocol';
 
 const ROOT = path.resolve('/opt/app');
 
@@ -65,7 +65,7 @@ describe('content security policy', () => {
 describe('requests to a helper from the page', () => {
   const api = (answer = vi.fn(async (_request: LocalRequest) => ({ status: 200, body: { ok: true } }))) => ({ address: '/local-api/test', answer, close: async () => {} }) satisfies LocalApi;
   const ask = (url: string, init: RequestInit = {}, initiatorOrigin: string | null = APP_ORIGIN) =>
-    Object.assign(new Request(url, { headers: { [CHATGPT_HEADER]: '1' }, ...init }), { initiatorOrigin }) as AppRequest;
+    Object.assign(new Request(url, { headers: { [LOCAL_API_HEADER]: '1' }, ...init }), { initiatorOrigin }) as AppRequest;
 
   it('passes on the route and the body', async () => {
     const helper = api();
