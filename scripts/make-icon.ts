@@ -14,6 +14,6 @@ for (let rank = 0; rank < 4; rank++) {
   }
 }
 
-fs.mkdirSync('src-tauri/icons', { recursive: true });
-fs.writeFileSync('src-tauri/icons/icon.png', canvas.toBuffer('image/png'));
-console.log('Wrote src-tauri/icons/icon.png');
+fs.mkdirSync('desktop', { recursive: true });
+fs.writeFileSync('desktop/icon.png', canvas.toBuffer('image/png'));
+console.log('Wrote desktop/icon.png');

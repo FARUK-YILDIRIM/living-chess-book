@@ -71,3 +71,9 @@ Published in the [Chrome Web Store](https://chromewebstore.google.com/detail/liv
 The owner chose not to register for Edge Add-ons, whose sign-up asks for a puzzle to prove a person
 is there. Edge can install extensions from the Chrome Web Store once the reader allows it, so Edge
 readers are served from there. Installing it that way in Edge has not been tried yet.
+
+## Later (2026-12-24)
+
+The desktop app is no longer on hold ([ADR-0023](0023-electron-desktop-app.md)). It is for readers who
+want to use an AI plan, which the extension still cannot do. The extension stays as it is, and is not
+replaced.

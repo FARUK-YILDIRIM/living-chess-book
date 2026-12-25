@@ -49,12 +49,18 @@ describe('translateMessage', () => {
       'src/app/useAiSettings.ts',
       'src/core/repair.ts',
       'src/pdf/cropRegion.ts',
+      'server/localApi.ts',
       'server/chatgpt/account.ts',
       'server/chatgpt/responses.ts',
       'server/chatgpt/helper.ts',
+      'server/copilot/account.ts',
+      'server/copilot/errors.ts',
+      'server/copilot/runtime.ts',
+      'server/copilot/helper.ts',
+      'server/copilot/program.ts',
     ];
     const messages = new Set<string>();
-    const pattern = /(?:'|`)((?:[A-Z][a-z']*|OpenAI's)(?: [^'`\n]*)?[.!])(?:'|`)|"((?:[A-Z][a-z]*)(?: [^"\n]*)?\.)"/g;
+    const pattern = /(?:'|`)((?:[A-Z][A-Za-z']*)(?: [^'`\n]*)?[.!])(?:'|`)|"((?:[A-Z][A-Za-z']*)(?: [^"\n]*)?\.)"/g;
     const strip = (text: string) => text.replace(/\$\{reference\}/g, '').replace(/\\'/g, "'");
     for (const file of files) {
       for (const match of read(file).matchAll(pattern)) {

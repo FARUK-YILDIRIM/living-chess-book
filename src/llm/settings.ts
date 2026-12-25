@@ -9,14 +9,25 @@ import {
 
 export const ANTHROPIC = 'Anthropic';
 export const CHATGPT_PLAN = 'ChatGPT plan, no API key';
+export const COPILOT_PLAN = 'GitHub Copilot plan, no API key';
 export const CUSTOM = 'Other';
-export const PROVIDERS: readonly string[] = [ANTHROPIC, CHATGPT_PLAN, ...OPENAI_COMPATIBLE_PRESETS.map((p) => p.name), CUSTOM];
+/** Paid for by a plan the reader has, and signed in to through the local helper. */
+export const PLANS: readonly string[] = [CHATGPT_PLAN, COPILOT_PLAN];
+export const PROVIDERS: readonly string[] = [ANTHROPIC, ...PLANS, ...OPENAI_COMPATIBLE_PRESETS.map((p) => p.name), CUSTOM];
 
 /** What the page may know about the ChatGPT sign-in. The tokens stay in the local helper. */
 export interface ChatGptState {
   isSignedIn: boolean;
   isPlanEnabled: boolean;
   email?: string | null;
+}
+
+/** The same for a GitHub Copilot plan. */
+export interface CopilotState {
+  /** GitHub's own program has to be downloaded first. */
+  needsProgram?: boolean;
+  isSignedIn: boolean;
+  account?: string | null;
 }
 
 /** What is saved about AI reading. Keys are kept apart, and saved only if asked. */
@@ -62,7 +73,8 @@ export interface ResolvedProvider {
   modelName: string;
   baseUrl: string;
   needsKey: boolean;
-  usesChatGptPlan: boolean;
+  /** The plan that pays, if one does. */
+  plan: 'chatgpt' | 'copilot' | null;
   /** What must be set before reading can start. */
   problem: string | null;
   /** Null until everything needed is set. */
@@ -74,7 +86,7 @@ export interface ResolvedProvider {
 export function resolveProvider(
   settings: AiSettings,
   keys: Readonly<Record<string, string>>,
-  chatGpt: ChatGptState = { isSignedIn: false, isPlanEnabled: false },
+  { chatGpt = { isSignedIn: false, isPlanEnabled: false }, copilot = { isSignedIn: false } }: { chatGpt?: ChatGptState; copilot?: CopilotState } = {},
 ): ResolvedProvider {
   const { provider } = settings;
   if (provider === CHATGPT_PLAN) {
@@ -89,10 +101,29 @@ export function resolveProvider(
       modelName: model,
       baseUrl: '',
       needsKey: false,
-      usesChatGptPlan: true,
+      plan: 'chatgpt',
       problem,
       config: problem ? null : { kind: 'chatgpt-plan', apiKey: '', model },
       consentKey: `${provider}|${model}|${chatGpt.email ?? ''}`,
+    };
+  }
+
+  if (provider === COPILOT_PLAN) {
+    const model = (settings.otherModels[COPILOT_PLAN] ?? '').trim();
+    let problem: string | null = null;
+    if (copilot.needsProgram) problem = "Download GitHub's program for this plan.";
+    else if (!copilot.isSignedIn) problem = 'Sign in with your GitHub account.';
+    else if (!model) problem = 'Choose a model.';
+    return {
+      destination: 'GitHub Copilot, using your plan',
+      model,
+      modelName: model,
+      baseUrl: '',
+      needsKey: false,
+      plan: 'copilot',
+      problem,
+      config: problem ? null : { kind: 'copilot-plan', apiKey: '', model },
+      consentKey: `${provider}|${model}|${copilot.account ?? ''}`,
     };
   }
 
@@ -117,5 +148,5 @@ export function resolveProvider(
       ? { kind: 'anthropic', apiKey, model }
       : { kind: 'openai-compatible', apiKey, model, baseUrl };
 
-  return { destination, model, modelName, baseUrl, needsKey, usesChatGptPlan: false, problem, config, consentKey: `${provider}|${baseUrl}|${model}` };
+  return { destination, model, modelName, baseUrl, needsKey, plan: null, problem, config, consentKey: `${provider}|${baseUrl}|${model}` };
 }

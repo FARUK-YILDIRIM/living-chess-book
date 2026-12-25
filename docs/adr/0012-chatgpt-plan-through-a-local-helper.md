@@ -65,3 +65,12 @@ short outages are retried, within limits. OpenAI does not fall back to other bil
 
 The browser extension cannot run the helper, so it does not offer the ChatGPT plan
 ([ADR-0021](0021-browser-extension.md)). Only `npm run dev` does.
+
+## Later (2026-12-24)
+
+The desktop app carries the helper ([ADR-0023](0023-electron-desktop-app.md)), so a reader no longer
+needs the source to use a plan. There it has no port, and answers only the app's own page. It is the
+same code in both places. OpenAI's terms and brand rules still have to be read by a person before a
+build is released, since their pages could not be opened this time either.
+
+A GitHub Copilot plan can be used in the same way ([ADR-0024](0024-github-copilot-plan.md)).

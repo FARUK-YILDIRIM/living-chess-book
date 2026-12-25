@@ -118,17 +118,24 @@ press C to open its window, or select text on the page and choose **Explain**.
 ### AI reading
 
 This is optional and off until you start it. Choose a provider in Settings, then start it from
-**Fix the reading** in a book's menu, or choose it when you add a book. There are three ways to pay
+**Fix the reading** in a book's menu, or choose it when you add a book. There are four ways to pay
 for it:
 
 - **Your own API key**, from Anthropic, DeepSeek or any OpenAI-compatible service.
 - **A model on your own computer**, such as through Ollama, with no account at all. In the extension,
   Ollama may need `OLLAMA_ORIGINS` set to let the extension in.
-- **A ChatGPT Plus or Pro plan, with no API key**, in the web app only. Choose it in Settings and
-  select **Continue with ChatGPT**. It uses what your plan includes, and a long book can reach a
-  limit. It is an OpenAI preview, and needs `npm run dev`, because a small local helper holds the
-  sign-in. See [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md). Claude and Gemini
-  subscriptions cannot be used this way, because their terms do not allow it.
+- **A ChatGPT Plus or Pro plan, with no API key**, in the [desktop app](#desktop-app) or with
+  `npm run dev`, because a small local helper holds the sign-in, which an extension cannot do. Choose
+  it in Settings and select **Continue with ChatGPT**. It uses what your plan includes, and a long book
+  can reach a limit. It is an OpenAI preview. See
+  [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md).
+- **A GitHub Copilot plan, with no API key**, in the same places. You type a short code at GitHub, and the
+  app asks for no access to your repositories. A free plan includes little. The desktop app
+  first downloads GitHub's own program from npm, about 100 MB, when you ask it to. It is offered once the
+  project has registered its app at GitHub. See [ADR-0024](docs/adr/0024-github-copilot-plan.md) and
+  [ADR-0026](docs/adr/0026-downloading-the-copilot-runtime.md).
+
+Claude and Gemini subscriptions cannot be used this way, because their terms do not allow it.
 
 What else to know:
 
@@ -142,10 +149,11 @@ What else to know:
 - **How replies are checked:** every move must be legal from the diagram, and is matched with
   the words on the page. A move with no match goes to the Check tab. Your own corrections are
   never replaced.
-- **Your ChatGPT sign-in:** kept in `~/.config/chess-coach/` (named before the project was),
-  readable only by you. The app's pages never see it. Signing out ends it at OpenAI.
+- **Your sign-in to a plan:** kept in `~/.config/chess-coach/` (named before the project was),
+  readable only by you. The app's pages never see it. Signing out ends it at OpenAI. For GitHub it
+  forgets the sign-in here, and Settings links to the page where you can end it there.
 - **Limits:** it reads main lines only. Only DeepSeek's API has run it, on a sample, and not a real
-  ChatGPT account.
+  ChatGPT or GitHub Copilot account.
 
 ## Develop
 
@@ -189,13 +197,25 @@ calling any API. See the top of [scripts/eval-llm.ts](scripts/eval-llm.ts).
 
 ### Desktop app
 
-The desktop shell is on hold while the extension comes first. It uses [Tauri](https://tauri.app),
-which needs [Rust](https://www.rust-lang.org/tools/install) and the
-[Tauri prerequisites](https://tauri.app/start/prerequisites/). It has not been compiled yet.
+The same app in a window of its own, for Windows, macOS and Linux. It is for readers who want to use an
+AI plan they already pay for, which the extension cannot do. It has not been released, and has been
+tried only on Linux. To build it and open it:
 
 ```bash
-npm run tauri dev
+npm run desktop
 ```
+
+To make an installer for the system you are on, which goes into `release/desktop/`:
+
+```bash
+npm run package:desktop
+```
+
+It uses [Electron](https://www.electronjs.org), which is downloaded the first time. It keeps its books
+and notes apart from the extension's and the web app's. To check a build, `node scripts/smoke-desktop.mjs`
+opens it with an empty profile and tries the sample book, the engine and the helper. See
+[ADR-0023](docs/adr/0023-electron-desktop-app.md), and
+[releasing-desktop.md](docs/releasing-desktop.md) for installers and certificates.
 
 ### Contributing
 

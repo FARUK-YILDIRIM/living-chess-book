@@ -1,7 +1,9 @@
-import { CHATGPT_API, CHATGPT_HEADER, type ChatGptReadReply, type ChatGptReadRequest } from './chatgptProtocol';
+import { CHATGPT_API } from './chatgptProtocol';
+import { COPILOT_API } from './copilotProtocol';
+import { LOCAL_API_HEADER, type PlanReadReply, type PlanReadRequest } from './planProtocol';
 import { LINE_REPLY_SCHEMA } from './prompt';
 
-export type ProviderKind = 'anthropic' | 'openai-compatible' | 'chatgpt-plan';
+export type ProviderKind = 'anthropic' | 'openai-compatible' | 'chatgpt-plan' | 'copilot-plan';
 
 export interface ProviderConfig {
   kind: ProviderKind;
@@ -235,29 +237,31 @@ async function readWithOpenAiCompatible(config: ProviderConfig, request: LineReq
   return { text: content, usage };
 }
 
-/** The local helper holds the ChatGPT sign-in and makes the request, so no token reaches this page. */
-async function readWithChatGptPlan(config: ProviderConfig, request: LineRequest): Promise<LineReplyText> {
+/** The local helper holds the sign-in to a plan and makes the request, so no token reaches this page. */
+async function readWithPlan(address: string, config: ProviderConfig, request: LineRequest): Promise<LineReplyText> {
   const send = config.fetch ?? globalThis.fetch.bind(globalThis);
   let response: Response;
   try {
-    response = await send(`${CHATGPT_API}/read`, {
+    response = await send(`${address}/read`, {
       method: 'POST',
       ...(request.signal ? { signal: request.signal } : {}),
-      headers: { 'content-type': 'application/json', [CHATGPT_HEADER]: '1' },
+      headers: { 'content-type': 'application/json', [LOCAL_API_HEADER]: '1' },
       body: JSON.stringify({
         model: config.model,
         system: request.system,
         prompt: request.prompt,
         images: request.images,
         ...(request.freeText ? { freeText: true } : {}),
-      } satisfies ChatGptReadRequest),
+      } satisfies PlanReadRequest),
     });
   } catch {
     if (request.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
     throw new ProviderError('other', 'The local sign-in helper could not be reached.');
   }
 
-  const body = (await response.json().catch(() => null)) as ChatGptReadReply | null;
+  const body = (await response.json().catch(() => null)) as PlanReadReply | null;
+  // The desktop app's helper answers at once and fills the reply in later, so stopping can land here.
+  if (request.signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
   if (!body) throw new ProviderError('other', `The local sign-in helper sent a reply that could not be read (${response.status}).`);
   if ('error' in body) throw new ProviderError(body.error.kind, body.error.message, body.error.usage);
   return { text: body.text, usage: body.usage };
@@ -267,7 +271,8 @@ async function readWithChatGptPlan(config: ProviderConfig, request: LineRequest)
 export function createReader(config: ProviderConfig): ReadLines {
   return (request) => {
     if (config.kind === 'anthropic') return readWithAnthropic(config, request);
-    if (config.kind === 'chatgpt-plan') return readWithChatGptPlan(config, request);
+    if (config.kind === 'chatgpt-plan') return readWithPlan(CHATGPT_API, config, request);
+    if (config.kind === 'copilot-plan') return readWithPlan(COPILOT_API, config, request);
     return readWithOpenAiCompatible(config, request);
   };
 }

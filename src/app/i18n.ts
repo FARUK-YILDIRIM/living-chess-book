@@ -373,6 +373,7 @@ const TURKISH = {
     'Bir yapay zekâ modeli, uygulamanın emin olamadığı satırları yeniden okur. Okuduğu her hamle satranç kurallarıyla ve sayfadaki yazıyla karşılaştırılır.',
   Change: 'Değiştir',
   'Using ChatGPT plan.': 'ChatGPT planı kullanılıyor.',
+  'Using your GitHub Copilot plan.': 'GitHub Copilot planınız kullanılıyor.',
   'Manage usage': 'Kullanımı yönet',
   'Open Settings': 'Ayarları aç',
   'Which lines': 'Hangi satırlar',
@@ -382,6 +383,8 @@ const TURKISH = {
   '{jobs} stretches of text, about {images} images': '{jobs} metin parçası, yaklaşık {images} görsel',
   'This uses what your ChatGPT plan includes. A long book can reach its limit, and you can continue later.':
     'Bu işlem ChatGPT planınızın kullanım hakkından düşer. Uzun bir kitap limite takılabilir, sonra devam edebilirsiniz.',
+  'Each stretch counts towards what your GitHub Copilot plan includes. A free plan includes little, so a long book can reach its limit. You can continue later.':
+    'Her metin parçası GitHub Copilot planınızın kullanım hakkından düşer. Ücretsiz planın hakkı azdır, bu yüzden uzun bir kitap limite takılabilir. Sonra devam edebilirsiniz.',
   'No price known for this model. About {input} tokens in and {output} out.':
     'Bu modelin fiyatı bilinmiyor. Yaklaşık {input} giriş, {output} çıkış jetonu.',
   'Estimated cost: {cost}, at prices from October 2026. It can differ.': 'Tahmini maliyet: {cost}, Ekim 2026 fiyatlarıyla. Farklı olabilir.',
@@ -435,8 +438,8 @@ const TURKISH = {
 
   // ChatGPT plan
   'Use your ChatGPT plan': 'ChatGPT planınızı kullanın',
-  "This needs the app's local helper, which runs when the app is started with npm run dev.":
-    'Bunun için uygulamanın yerel yardımcısı gerekir. O da uygulama npm run dev ile başlatıldığında çalışır.',
+  "This needs the app's local helper, which runs in the desktop app, or when the app is started with npm run dev.":
+    'Bunun için uygulamanın yerel yardımcısı gerekir. O da masaüstü uygulamasında veya uygulama npm run dev ile başlatıldığında çalışır.',
   "You're using your ChatGPT plan": 'ChatGPT planınızı kullanıyorsunuz',
   'AI reading in this app will use your ChatGPT plan. You can manage usage in ChatGPT settings.':
     'Bu uygulamadaki yapay zekâ okuması ChatGPT planınızı kullanacak. Kullanımı ChatGPT ayarlarından yönetebilirsiniz.',
@@ -452,13 +455,34 @@ const TURKISH = {
   'Finish signing in in your browser, then come back here.': 'Tarayıcınızda girişi tamamlayıp buraya dönün.',
   Cancel: 'İptal',
 
+  // GitHub Copilot plan
+  'Use your GitHub Copilot plan': 'GitHub Copilot planınızı kullanın',
+  'Use AI reading and the coach with what your GitHub Copilot plan includes, with no API key. The app asks GitHub for no access to your repositories.':
+    'Yapay zekâ okumasını ve koçu API anahtarı olmadan, GitHub Copilot planınızın kullanım hakkıyla kullanın. Uygulama GitHub\'dan depolarınıza erişim istemez.',
+  'Continue with GitHub': 'GitHub ile devam et',
+  'Type this code on the page that GitHub opens, then come back here.': 'Bu kodu GitHub\'ın açtığı sayfaya yazıp buraya dönün.',
+  'Copy the code and open GitHub': 'Kodu kopyala ve GitHub\'ı aç',
+  'Signing out forgets the sign-in on this computer.': 'Çıkış yapınca giriş bu bilgisayardan silinir.',
+  'Take back access at GitHub': 'Erişimi GitHub\'dan geri al',
+  "This plan needs a program of GitHub's own, which does not come with this app. It is downloaded once, from npm, where GitHub publishes it: about {size} MB, and 300 MB on your disk. Nothing about you or your books goes with the request. The program has licences of its own.":
+    'Bu plan için GitHub\'ın kendi programı gerekir ve bu program uygulamayla birlikte gelmez. GitHub\'ın yayımladığı yerden, npm\'den bir kez indirilir: indirme yaklaşık {size} MB, diskte 300 MB. İstekle birlikte sizinle veya kitaplarınızla ilgili hiçbir şey gitmez. Programın kendi lisansları vardır.',
+  'See it at npm': 'npm\'de gör',
+  "Download GitHub's program": 'GitHub\'ın programını indir',
+  'Downloading the program: {percent}%': 'Program indiriliyor: %{percent}',
+  'Checking and unpacking the program.': 'Program kontrol ediliyor ve açılıyor.',
+  "Delete GitHub's program": 'GitHub\'ın programını sil',
+  "Signing out forgets the sign-in on this computer, and deletes GitHub's program.": 'Çıkış yapınca giriş ve GitHub\'ın programı bu bilgisayardan silinir.',
+
   // Provider names and setup messages from settings
   Other: 'Diğer',
   'ChatGPT plan, no API key': 'ChatGPT planı, API anahtarı yok',
+  'GitHub Copilot plan, no API key': 'GitHub Copilot planı, API anahtarı yok',
   'Ollama, on this computer': 'Ollama, bu bilgisayarda',
   'OpenAI, using your ChatGPT plan': 'OpenAI (ChatGPT planınızla)',
+  'GitHub Copilot, using your plan': 'GitHub Copilot (planınızla)',
   'an address you have not set': 'henüz girmediğiniz bir adres',
   'Sign in with your ChatGPT account.': 'ChatGPT hesabınızla giriş yapın.',
+  'Sign in with your GitHub account.': 'GitHub hesabınızla giriş yapın.',
   'Allow this app to use your ChatGPT plan.': 'Bu uygulamanın ChatGPT planınızı kullanmasına izin verin.',
   'Choose a model.': 'Bir model seçin.',
   'Set the address of the service.': 'Servisin adresini girin.',
@@ -530,6 +554,26 @@ const TURKISH = {
   'That is a different ChatGPT account. Choose "Use another account" to add it.': 'Bu farklı bir ChatGPT hesabı. Eklemek için "Başka hesap kullan" seçeneğini kullanın.',
   'You are signed out here, but OpenAI did not confirm it. You can disconnect this app in ChatGPT settings.':
     'Burada çıkış yapıldı, ama OpenAI bunu doğrulamadı. Bu uygulamanın bağlantısını ChatGPT ayarlarından kesebilirsiniz.',
+  'GitHub did not answer as expected.': 'GitHub beklendiği gibi yanıt vermedi.',
+  'GitHub did not give a sign-in code. Please try again.': 'GitHub bir giriş kodu vermedi. Lütfen yeniden deneyin.',
+  'The sign-in was declined, so your GitHub Copilot plan was not connected.': 'Giriş reddedildi, bu yüzden GitHub Copilot planınız bağlanmadı.',
+  'GitHub could not complete the sign-in. Please try again.': 'GitHub girişi tamamlayamadı. Lütfen yeniden deneyin.',
+  'Please sign in with GitHub in Settings.': 'Lütfen Ayarlar\'dan GitHub ile giriş yapın.',
+  'Your GitHub sign-in has ended. Please sign in again.': 'GitHub girişinizin süresi doldu. Lütfen yeniden giriş yapın.',
+  'Your GitHub sign-in has ended. Please sign in again in Settings.': 'GitHub girişinizin süresi doldu. Lütfen Ayarlar\'dan yeniden giriş yapın.',
+  'The GitHub sign-in could not be renewed just now. Please try again soon.': 'GitHub girişi şu anda yenilenemedi. Lütfen birazdan yeniden deneyin.',
+  'GitHub no longer accepts this sign-in. Please sign in again in Settings.': 'GitHub bu girişi artık kabul etmiyor. Lütfen Ayarlar\'dan yeniden giriş yapın.',
+  'You have reached a usage limit of your GitHub Copilot plan. What was read is kept. You can continue later, or see Manage usage.':
+    'GitHub Copilot planınızın kullanım limitine ulaştınız. Okunan kısım korunuyor. Daha sonra devam edebilir ya da Kullanımı yönet bölümüne bakabilirsiniz.',
+  'This GitHub account cannot use Copilot in this app. Check its Copilot plan, or the rules of its organization.':
+    'Bu GitHub hesabı bu uygulamada Copilot kullanamıyor. Hesabın Copilot planını veya kuruluşunun kurallarını kontrol edin.',
+  "Download GitHub's program for this plan.": 'Bu plan için GitHub\'ın programını indirin.',
+  "This plan needs GitHub's program. Please download it in Settings.": 'Bu plan için GitHub\'ın programı gerekir. Lütfen Ayarlar\'dan indirin.',
+  'The program could not be downloaded. Check your internet connection, and try again.': 'Program indirilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.',
+  'What arrived was not the program this app was made for, so it was deleted. Please try again later.':
+    'İnen dosya bu uygulamanın beklediği program değildi, bu yüzden silindi. Lütfen daha sonra yeniden deneyin.',
+  'The program could not be saved on this computer. It needs about 400 MB of free space.': 'Program bu bilgisayara kaydedilemedi. Yaklaşık 400 MB boş alan gerekir.',
+  'GitHub Copilot could not answer. Please try again soon.': 'GitHub Copilot yanıt veremedi. Lütfen birazdan yeniden deneyin.',
   'Only this app may use this helper.': 'Bu yardımcıyı yalnızca bu uygulama kullanabilir.',
   'No such request.': 'Böyle bir istek yok.',
   'The reply held no JSON': 'Yanıtta JSON yok',
@@ -539,6 +583,33 @@ const TURKISH = {
   'Close the other windows of this app, then try again.': 'Bu uygulamanın diğer pencerelerini kapatıp yeniden deneyin.',
   'The change could not be saved.': 'Değişiklik kaydedilemedi.',
   'pawn on the first or last rank': 'ilk veya son sırada piyon var',
+
+  // Desktop app: its menu, and the question before closing
+  'About Living Chess Book': 'Living Chess Book Hakkında',
+  'Hide Living Chess Book': 'Living Chess Book\'u Gizle',
+  'Hide others': 'Diğerlerini gizle',
+  'Show all': 'Tümünü göster',
+  'Quit Living Chess Book': 'Living Chess Book\'tan Çık',
+  Redo: 'Yinele',
+  Cut: 'Kes',
+  Copy: 'Kopyala',
+  Paste: 'Yapıştır',
+  'Select all': 'Tümünü seç',
+  View: 'Görünüm',
+  'Actual size': 'Gerçek boyut',
+  'Zoom in': 'Yakınlaştır',
+  'Zoom out': 'Uzaklaştır',
+  'Full screen': 'Tam ekran',
+  Window: 'Pencere',
+  Minimize: 'Simge durumuna küçült',
+  'The book is still being prepared.': 'Kitap hâlâ hazırlanıyor.',
+  'If you close the app now, this work is lost, and starts over the next time.': 'Uygulamayı şimdi kapatırsanız bu çalışma kaybolur ve bir dahaki sefere baştan başlar.',
+  'Keep the app open': 'Uygulama açık kalsın',
+  'The app stopped by mistake.': 'Uygulama bir hata yüzünden durdu.',
+  'Your books and notes are kept. A book that was still being prepared starts over.':
+    'Kitaplarınız ve notlarınız duruyor. Hazırlanması bitmemiş bir kitap baştan başlar.',
+  'Open it again': 'Yeniden aç',
+  'Close anyway': 'Yine de kapat',
 } as const;
 
 export type MessageKey = keyof typeof TURKISH;

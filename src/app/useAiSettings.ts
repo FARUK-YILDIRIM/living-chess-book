@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CHATGPT_PLAN, CUSTOM, DEFAULT_SETTINGS, resolveProvider, settingsFromStorage, type AiSettings, type ResolvedProvider } from '../llm/settings';
+import { CUSTOM, DEFAULT_SETTINGS, PLANS, resolveProvider, settingsFromStorage, type AiSettings, type ResolvedProvider } from '../llm/settings';
 import { IS_EXTENSION } from './platform';
 import { useChatGptAccount, type ChatGptControl } from './useChatGptAccount';
+import { useCopilotAccount, type CopilotControl } from './useCopilotAccount';
 import { forgetApiKeys, loadAiSettings, loadApiKeys, saveAiSettings, saveApiKeys } from './store';
 
 const SAVE_FAILED = 'This could not be saved. It will work until you close the app.';
@@ -14,6 +15,7 @@ export interface AiSettingsControl {
   keys: Readonly<Record<string, string>>;
   resolved: ResolvedProvider;
   chatGpt: ChatGptControl;
+  copilot: CopilotControl;
   isLoaded: boolean;
   saveProblem: string | null;
   change: (patch: Partial<AiSettings>) => void;
@@ -128,15 +130,18 @@ export function useAiSettings(): AiSettingsControl {
 
   const chatGpt = useChatGptAccount();
   const { isSignedIn, isPlanEnabled, email } = chatGpt.status;
-  // The extension has no helper for a ChatGPT plan, so a choice of it falls back to the default.
+  const copilot = useCopilotAccount();
+  const { needsProgram } = copilot;
+  const { isSignedIn: isCopilotSignedIn, account } = copilot.status;
+  // The extension has no helper to hold a sign-in to a plan, so a choice of one falls back to the default.
   const settings = useMemo(
-    () => (IS_EXTENSION && current.settings.provider === CHATGPT_PLAN ? { ...current.settings, provider: DEFAULT_SETTINGS.provider } : current.settings),
+    () => (IS_EXTENSION && PLANS.includes(current.settings.provider) ? { ...current.settings, provider: DEFAULT_SETTINGS.provider } : current.settings),
     [current.settings],
   );
   const resolved = useMemo(
-    () => resolveProvider(settings, current.keys, { isSignedIn, isPlanEnabled, email }),
-    [settings, current.keys, isSignedIn, isPlanEnabled, email],
+    () => resolveProvider(settings, current.keys, { chatGpt: { isSignedIn, isPlanEnabled, email }, copilot: { needsProgram, isSignedIn: isCopilotSignedIn, account } }),
+    [settings, current.keys, isSignedIn, isPlanEnabled, email, needsProgram, isCopilotSignedIn, account],
   );
 
-  return { settings, keys: current.keys, resolved, chatGpt, isLoaded, saveProblem, change, setKey, setCustomUrl, setRememberKeys, forgetKeys };
+  return { settings, keys: current.keys, resolved, chatGpt, copilot, isLoaded, saveProblem, change, setKey, setCustomUrl, setRememberKeys, forgetKeys };
 }

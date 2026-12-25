@@ -32,3 +32,9 @@ pages, a live board, a notebook, an engine and a coach ([ADR-0013](0013-living-b
 ## Consequences
 
 - Availability of the name on GitHub, in app stores and as a trademark was not checked by this change.
+
+## Later (2026-12-24)
+
+The desktop shell is now Electron ([ADR-0023](0023-electron-desktop-app.md)). It keeps the identifier
+`org.livingchessbook.app`, as the name of its folder of saved data. Its page's address,
+`app://living-chess-book`, holds saved data too, so it must not change either once a build is released.

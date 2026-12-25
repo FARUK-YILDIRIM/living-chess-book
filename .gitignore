@@ -5,11 +5,10 @@ dist-extension-firefox/
 release/
 corpus/
 reports/
-src-tauri/target/
+dist-desktop/
 *.pdf
 .DS_Store
 scripts/.tmp-*
 !public/sample-book.pdf
-src-tauri/gen/
 public/pdfjs/
 public/engine/

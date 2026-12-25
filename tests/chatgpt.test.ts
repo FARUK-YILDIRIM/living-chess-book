@@ -8,7 +8,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { ChatGptAccountManager } from '../server/chatgpt/account';
 import { createChatGptHelper, isFromThisApp, isOnThisComputer } from '../server/chatgpt/helper';
 import { ChatGptClient, ChatGptRequestError } from '../server/chatgpt/responses';
-import { CHATGPT_API, CHATGPT_HEADER, type ChatGptReadRequest } from '../src/llm/chatgptProtocol';
+import { CHATGPT_API } from '../src/llm/chatgptProtocol';
+import { LOCAL_API_HEADER, type PlanReadRequest } from '../src/llm/planProtocol';
 import { createReader, ProviderError } from '../src/llm/providers';
 import { DEFAULT_SETTINGS, CHATGPT_PLAN, resolveProvider, settingsFromStorage } from '../src/llm/settings';
 
@@ -457,6 +458,31 @@ describe('tokens', () => {
     expect(fake.revokeCalls.map((f) => f.get('token'))).toContain('refresh-2');
   });
 
+  /** The old refresh token is spent by then, so closing the app early would end the sign-in. */
+  it('is not closed before a renewal under way is saved', async () => {
+    clock += 58 * 60_000;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const normal = fake.onToken;
+    fake.onToken = async (form, currentNonce) => {
+      await held;
+      return normal(form, currentNonce);
+    };
+    void account.accessToken();
+    await vi.waitFor(() => expect(fake.tokenCalls.filter((f) => f.get('grant_type') === 'refresh_token')).toHaveLength(1));
+    let isClosed = false;
+    const closing = account.close().then(() => {
+      isClosed = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(isClosed).toBe(false);
+    release();
+    await closing;
+    expect(await credentialsText()).toContain('refresh-2');
+  });
+
   it('removes tokens here before waiting on OpenAI', async () => {
     let contentsDuringRevoke = '';
     fake.onRevoke = () => {
@@ -528,7 +554,7 @@ describe('tokens', () => {
 });
 
 describe('requests on a plan', () => {
-  const request: ChatGptReadRequest = { model: 'model-a', system: 'sys', prompt: 'read', images: ['AAAA'] };
+  const request: PlanReadRequest = { model: 'model-a', system: 'sys', prompt: 'read', images: ['AAAA'] };
   let client: ChatGptClient;
 
   beforeEach(async () => {
@@ -662,11 +688,11 @@ describe('requests on a plan', () => {
 });
 
 describe('who may use the helper', () => {
-  const allowed = { host: 'localhost:5183', origin: 'http://localhost:5183', [CHATGPT_HEADER]: '1' };
+  const allowed = { host: 'localhost:5183', origin: 'http://localhost:5183', [LOCAL_API_HEADER]: '1' };
 
   it('accepts this app', () => {
     expect(isFromThisApp({ headers: allowed })).toBe(true);
-    expect(isFromThisApp({ headers: { host: '127.0.0.1:5183', origin: 'http://127.0.0.1:5183', [CHATGPT_HEADER]: '1' } })).toBe(true);
+    expect(isFromThisApp({ headers: { host: '127.0.0.1:5183', origin: 'http://127.0.0.1:5183', [LOCAL_API_HEADER]: '1' } })).toBe(true);
   });
 
   it.each([
@@ -675,7 +701,7 @@ describe('who may use the helper', () => {
     ['no custom header', { host: allowed.host, origin: allowed.origin }],
     ['another local port', { ...allowed, origin: 'http://localhost:9999' }],
     ['a bad origin', { ...allowed, origin: 'null' }],
-    ['no host', { origin: allowed.origin, [CHATGPT_HEADER]: '1' }],
+    ['no host', { origin: allowed.origin, [LOCAL_API_HEADER]: '1' }],
   ])('refuses %s', (_name, headers) => {
     expect(isFromThisApp({ headers })).toBe(false);
   });
@@ -708,7 +734,7 @@ describe('helper', () => {
   });
 
   afterEach(async () => {
-    await fetch(`${base}${CHATGPT_API}/cancel-sign-in`, { method: 'POST', headers: { [CHATGPT_HEADER]: '1' } });
+    await fetch(`${base}${CHATGPT_API}/cancel-sign-in`, { method: 'POST', headers: { [LOCAL_API_HEADER]: '1' } });
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   });
@@ -716,7 +742,7 @@ describe('helper', () => {
   const call = (route: string, body?: unknown) =>
     fetch(`${base}${CHATGPT_API}${route}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { [CHATGPT_HEADER]: '1', 'content-type': 'application/json' },
+      headers: { [LOCAL_API_HEADER]: '1', 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
@@ -757,6 +783,19 @@ describe('helper', () => {
     expect(await reader({ system: 's', prompt: 'p', images: ['AAAA'] })).toEqual({ text: '{"lines":[]}', usage: { input: 9, output: 4 } });
   });
 
+  it('counts a stop while the reply is still coming as a stop, not as a bad reply', async () => {
+    const controller = new AbortController();
+    const reader = createReader({
+      kind: 'chatgpt-plan',
+      apiKey: '',
+      model: 'model-a',
+      fetch: (async () => new Response(new ReadableStream({ start: (reply) => controller.signal.addEventListener('abort', () => reply.error(new DOMException('Stopped', 'AbortError'))) }))) as never,
+    });
+    const reading = reader({ system: 's', prompt: 'p', images: ['AAAA'], signal: controller.signal });
+    controller.abort();
+    await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('lets a plan limit reach the app as a plan limit', async () => {
     await signIn();
     fake.onResponses = () => json({ error: { code: 'subscription_sharing_usage_limit_exceeded' } }, 429);
@@ -789,7 +828,7 @@ describe('helper', () => {
     const pending = fetch(`${base}${CHATGPT_API}/read`, {
       method: 'POST',
       signal: controller.signal,
-      headers: { [CHATGPT_HEADER]: '1' },
+      headers: { [LOCAL_API_HEADER]: '1' },
       body: JSON.stringify({ model: 'm', system: 's', prompt: 'p', images: ['AAAA'] }),
     }).catch(() => 'stopped');
     await vi.waitFor(() => expect(fake.responsesCalls).toHaveLength(1));
@@ -832,24 +871,24 @@ describe('settings for a plan', () => {
   });
 
   it('asks for permission when the plan was declined', () => {
-    expect(resolveProvider(settings, {}, { isSignedIn: true, isPlanEnabled: false }).problem).toContain('Allow');
+    expect(resolveProvider(settings, {}, { chatGpt: { isSignedIn: true, isPlanEnabled: false } }).problem).toContain('Allow');
   });
 
   it('is ready once signed in, with no key', () => {
-    const resolved = resolveProvider(settings, {}, { isSignedIn: true, isPlanEnabled: true });
-    expect(resolved).toMatchObject({ problem: null, usesChatGptPlan: true, needsKey: false });
+    const resolved = resolveProvider(settings, {}, { chatGpt: { isSignedIn: true, isPlanEnabled: true } });
+    expect(resolved).toMatchObject({ problem: null, plan: 'chatgpt', needsKey: false });
     expect(resolved.config).toEqual({ kind: 'chatgpt-plan', apiKey: '', model: 'model-a' });
     expect(resolved.destination).toContain('OpenAI');
   });
 
   it('asks for consent again for another account', () => {
-    const one = resolveProvider(settings, {}, { isSignedIn: true, isPlanEnabled: true, email: 'a@example.com' });
-    const two = resolveProvider(settings, {}, { isSignedIn: true, isPlanEnabled: true, email: 'b@example.com' });
+    const one = resolveProvider(settings, {}, { chatGpt: { isSignedIn: true, isPlanEnabled: true, email: 'a@example.com' } });
+    const two = resolveProvider(settings, {}, { chatGpt: { isSignedIn: true, isPlanEnabled: true, email: 'b@example.com' } });
     expect(one.consentKey).not.toBe(two.consentKey);
   });
 
   it('never carries an API key to the helper', () => {
-    const resolved = resolveProvider(settings, { [CHATGPT_PLAN]: 'stray', OpenAI: 'test-key' }, { isSignedIn: true, isPlanEnabled: true });
+    const resolved = resolveProvider(settings, { [CHATGPT_PLAN]: 'stray', OpenAI: 'test-key' }, { chatGpt: { isSignedIn: true, isPlanEnabled: true } });
     expect(resolved.config!.apiKey).toBe('');
   });
 

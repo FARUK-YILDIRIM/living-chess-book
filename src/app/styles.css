@@ -932,6 +932,31 @@ button:disabled {
   border-radius: 8px;
 }
 
+.program-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.program-download .hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.program-download progress {
+  flex: 1;
+  min-width: 120px;
+}
+
+/* Large, since it is read here and typed at GitHub. */
+.sign-in-code {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
 /* First-use hint */
 .first-hint {
   display: flex;
