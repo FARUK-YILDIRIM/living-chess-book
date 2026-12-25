@@ -47,6 +47,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 41 | GitHub's program for a Copilot plan is in no installer, and is downloaded from npm when the reader asks for it, on all three systems ([ADR-0026](adr/0026-downloading-the-copilot-runtime.md)) | Tested, with archives cut short, changed, too long, stalled and cancelled. On Windows, both kinds of Mac and Linux, the installed app downloaded the real package, checked and unpacked it, started the program and deleted it on signing out. Settings tried in a wide and a narrow window, in English and Turkish. Not tried: a real account, and the settings by hand on Windows and macOS |
 | 42 | Version 0.2.0, the first with the desktop app: downloads in the README, and a workflow that makes a draft release for the owner to publish ([ADR-0025](adr/0025-packaging-the-desktop-app.md)) | The workflow passed on all four and made the draft, with the five installers and the extension's zip. The Linux package and the zip were then taken from the draft and tried: the sample book opens and the engine runs in both. The step that makes the draft was also run against a stand-in for GitHub: a second draft, a published version and a missing file. The owner published it on 2026-12-25, and every link in the README then gave the file that was in the draft. Not tried: the installers by hand, and a real ChatGPT account |
 | 43 | A guide for contributors, a security policy, a code of conduct, and forms for issues and pull requests ([ADR-0027](adr/0027-contributions.md)) | The guide's steps were followed in a clean copy: install, type check, 695 tests, build, and the app opens. The forms were checked against GitHub's rules for them, and every link inside the repository leads somewhere. Not tried: the forms on GitHub, which shows them only from `main`, and the private form for security, which the owner has to turn on |
+| 44 | Checks that run on every pull request, those from forks too, with no secrets and no right to write ([ADR-0027](adr/0027-contributions.md)) | Checked with actionlint, and every step was run in order in a clean copy. Not tried: on GitHub, where it first runs on the pull request that adds it, and on one from a fork |
 
 ## Open items
 
@@ -92,7 +93,6 @@ Each task is one commit or more, with tests first where the logic is pure.
   not to list it in Edge Add-ons.
 - A Safari version of the extension.
 - Try the installers by hand on Windows and macOS, with a real ChatGPT plan.
-- Run the type check and the tests on every pull request, with no rights to the repository, so that one from a fork is checked too.
 - Buy or set up certificates for Windows and macOS, so that the system does not warn before the app opens.
 - Build the desktop app for Windows and Linux on Arm.
 - A new analysis replaces a reader's corrections after asking first. It should carry them

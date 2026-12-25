@@ -52,8 +52,10 @@ A security problem does not go in an issue. See [SECURITY.md](SECURITY.md).
 
    Add a test first where the logic is pure, which is most of `src/core`, `src/llm` and `src/vision`. Look at a
    change on screen in a wide and a narrow window.
-5. **Open a pull request**, about one thing. Say what you checked and what you did not. Nothing runs the tests
-   on a pull request by itself yet, so your word is what the reviewer has.
+5. **Open a pull request**, about one thing. Say what you checked and what you did not. The type check,
+   the tests and the builds then run by themselves on Linux. Until something of yours has been
+   merged, the owner has to allow that each time. These checks do not judge how the screen looks, and do not run on
+   Windows or macOS, so say what you saw there.
 
 [AGENTS.md](AGENTS.md) has the rest: every command, where things are, how commits are written, and the
 [rules that are not negotiable](AGENTS.md#rules-that-are-not-negotiable). The ones a newcomer meets most:

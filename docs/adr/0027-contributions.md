@@ -29,6 +29,9 @@ is what [ADR-0008](0008-test-data.md) keeps out of the project.
 - **The code of conduct is the Contributor Covenant 2.1**, unchanged. Reports go to the address the owner
   commits with, which was public already.
 - **Security problems go through GitHub's private form**, and not by email or in an issue.
+- **Every pull request is checked by itself**, on Linux: the types, the tests, the three builds, and the desktop app
+  opened and tried. The sender's code runs there, so that workflow may only read the repository and gets no
+  secrets. It must never use GitHub's `pull_request_target`, which has the project's own rights and secrets.
 
 ## Alternatives
 
@@ -39,5 +42,9 @@ is what [ADR-0008](0008-test-data.md) keeps out of the project.
 ## Consequences
 
 - The private form works only while **Private vulnerability reporting** is on in the repository's settings.
-- Nothing runs the tests on a pull request from a fork yet, so the reviewer has to.
+- GitHub waits for the owner to allow the checks for someone who has had nothing merged yet, and for others too
+  if the repository's settings say so. Read the whole change before that: the tests, the scripts and the app's own code
+  all run, and not only what is in `.github` and `package.json`.
+- Nothing runs while a pull request conflicts with `main`.
+- The checks do not cover Windows and macOS. The **Desktop app** workflow does, once a change is on `main`.
 - A misread that shows only on one real book may be hard to repeat without it.

@@ -103,7 +103,7 @@ changes need none. Records are history: one that no longer holds is marked `supe
 | `scripts` | Measuring scripts, asset copying, and building and trying the extension and the desktop app |
 | `extension` | The extension's own files, such as the script that opens the app in a tab |
 | `docs` | SPEC, PLAN, ADRs and measured results |
-| `.github/workflows` | Packs the desktop app on each system and tries it. Asked to, it makes a draft release. It publishes nothing |
+| `.github/workflows` | `checks.yml` checks every pull request. `desktop.yml` packs the desktop app on each system and tries it. Asked to, it makes a draft release. It publishes nothing |
 | `.github/ISSUE_TEMPLATE` | The forms for issues. With `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` and the pull request template, they are how others take part ([ADR-0027](docs/adr/0027-contributions.md)) |
 | `docs/releases` | What each release says is new, from 0.2.0 on |
 | `docs/store` | The Chrome Web Store and Firefox Add-ons listings, their screenshots and promo tile |
