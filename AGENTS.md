@@ -3,7 +3,7 @@
 Guidance for coding agents and people alike. Living Chess Book turns a chess book PDF the reader owns
 into a study workspace on one screen: the book's own pages, a live board, a notebook, a local engine
 and an optional AI coach. See [README.md](README.md) for what it does, and [docs/SPEC.md](docs/SPEC.md)
-for what it must do.
+for what it must do. New here? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Commands
 
@@ -63,7 +63,8 @@ changes need none. Records are history: one that no longer holds is marked `supe
   "Add a coach window", not "feat: coach".
 - The body says why, and anything found while building that a reader of the history should know.
 - A commit written with an AI agent ends with a `Co-Authored-By:` line for that agent.
-- Author email: `faruk.yildirim@outlook.com.tr`, set for this repository.
+- The owner's commits use the author email `faruk.yildirim@outlook.com.tr`, set for this repository. Anyone
+  else commits under their own name and address, also when an agent writes the commit.
 
 ## Rules that are not negotiable
 
@@ -103,6 +104,7 @@ changes need none. Records are history: one that no longer holds is marked `supe
 | `extension` | The extension's own files, such as the script that opens the app in a tab |
 | `docs` | SPEC, PLAN, ADRs and measured results |
 | `.github/workflows` | Packs the desktop app on each system and tries it. Asked to, it makes a draft release. It publishes nothing |
+| `.github/ISSUE_TEMPLATE` | The forms for issues. With `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` and the pull request template, they are how others take part ([ADR-0027](docs/adr/0027-contributions.md)) |
 | `docs/releases` | What each release says is new, from 0.2.0 on |
 | `docs/store` | The Chrome Web Store and Firefox Add-ons listings, their screenshots and promo tile |
 | `docs/images` | Images for the README, taken from the sample book only |

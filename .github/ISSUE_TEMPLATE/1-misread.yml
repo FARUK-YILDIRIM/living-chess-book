@@ -1,0 +1,74 @@
+name: The app misread my book
+description: A diagram, a move or the side to move is not what the page says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **Please do not post the book**: no PDF, no picture of a page, no text, no title, and no analysis or notebook exported from the app. Books are under copyright. One position, or a move or two, and your own words are enough.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What was misread?
+      multiple: true
+      options:
+        - The pieces of a diagram
+        - The side to move
+        - A move, or a line of moves
+        - Something was not found on the page
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: What does the page say, and what did the app read?
+      description: >-
+        For a move, one or two moves around the problem are enough. For a diagram, the right position in FEN helps: click the diagram on the page, choose "Fix this diagram" under the board, set the pieces right, and copy the line under "Write it in FEN". Or say in words which pieces are wrong. If the app did not find the diagram, say where on the page it stands.
+      placeholder: |
+        On the page: a white bishop on c4.
+        In the app: a white rook on c4.
+        Right position in FEN:
+        To move: White
+    validations:
+      required: true
+  - type: dropdown
+    id: book
+    attributes:
+      label: What kind of book is it?
+      options:
+        - Digital, and its text can be selected
+        - Scanned, and its text can be selected
+        - Scanned, and its text cannot be selected
+        - I am not sure
+        - The sample book in the app
+    validations:
+      required: true
+  - type: input
+    id: notation
+    attributes:
+      label: Its language, and how it writes the pieces
+      placeholder: German, with letters (S for a knight). Or English, with small pictures of the pieces.
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often does it happen in this book?
+      options:
+        - Once
+        - Now and then
+        - On most pages
+  - type: input
+    id: version
+    attributes:
+      label: Version, and where you use it
+      description: The version is at the bottom of Settings.
+      placeholder: 0.2.0, desktop app on Windows 11
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: This holds no page, picture, text or title of a real book, and no exported file. At most a position and a few moves.
+          required: true

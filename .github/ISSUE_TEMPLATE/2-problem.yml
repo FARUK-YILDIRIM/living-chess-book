@@ -1,0 +1,60 @@
+name: Something does not work
+description: The app will not install or open, stops, shows an error, or does the wrong thing.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. **Please post nothing from a real book**, not its title and not in a screenshot, no file exported from the app, and no API key. The sample book is ours, and is fine to show. If the problem is about security, use the private form in [SECURITY.md](https://github.com/FARUK-YILDIRIM/living-chess-book/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: If the app showed a message, copy its words.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can someone else see it?
+      description: Try it with the sample book first, and say if it happens there too.
+      placeholder: |
+        1. Open the sample book.
+        2. Click ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where do you use it?
+      options:
+        - Extension in Chrome
+        - Extension in Edge
+        - Extension in Firefox
+        - Desktop app on Windows
+        - Desktop app on a Mac with an Apple chip
+        - Desktop app on a Mac with an Intel chip
+        - Desktop app on Linux
+        - From the source, with npm run dev
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app, and of your browser or system
+      description: The app's version is at the bottom of Settings. If it does not open, give the version you downloaded.
+      placeholder: 0.2.0, on macOS 15
+    validations:
+      required: true
+  - type: input
+    id: ai
+    attributes:
+      label: Your AI provider, if the problem is with AI reading or the coach
+      placeholder: DeepSeek, or a ChatGPT Plus plan
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: This holds nothing from a real book, no exported file, and no key or password.
+          required: true
