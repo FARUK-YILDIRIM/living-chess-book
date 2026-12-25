@@ -43,7 +43,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 37 | Version 0.1.3, with rows 36 and the engine kept from impossible material, for the Chrome Web Store and Firefox Add-ons ([ADR-0022](adr/0022-firefox-extension.md)) | Both packages built and loaded without a window, in Chrome and in Firefox 160: the sample book's misread first diagram says it cannot occur, and the engine runs from its moves. Listed on Firefox Add-ons by 2026-11-16. The owner kept 0.1.2 in the Chrome Web Store, to send the next version there |
 | 38 | A desktop app in Electron, with the ChatGPT helper inside it and no port ([ADR-0023](adr/0023-electron-desktop-app.md)) | Tested, and tried on Linux in a real window: the sample book, the engine, a note kept over a restart, an analysis saved to a file, the question before closing, a page that crashes, stopping a request, a wide and a narrow window, and that nothing on the network is reached. Not tried: Windows, macOS, a real ChatGPT account |
 | 39 | A GitHub Copilot plan for AI reading and the coach, in the desktop app and `npm run dev` ([ADR-0024](adr/0024-github-copilot-plan.md)) | Tested. GitHub's own runtime was run against a stand-in for GitHub: an answer, a cut-off one, a reached limit, an ended sign-in, stopping at any moment, three at once, after a crash, and closing the app in the middle, with nothing of the book left on disk. Settings tried in a wide and a narrow window, and the runtime started from the built app. Not tried: a real account, which needs the project's app registered at GitHub first |
-| 40 | Installers of the desktop app for Windows, macOS and Linux, made and tried on GitHub's machines, and published by no one but the owner ([ADR-0025](adr/0025-packaging-the-desktop-app.md)) | On Linux the AppImage was opened and the `.deb` installed, and the smoke test passed on both. For Windows, all but the last step of the installer ran on Linux. Not tried: the workflow itself, Windows, macOS, signing |
+| 40 | Installers of the desktop app for Windows, macOS and Linux, made and tried on GitHub's machines, and published by no one but the owner ([ADR-0025](adr/0025-packaging-the-desktop-app.md)) | The workflow passed on Windows, macOS with Apple's and with Intel's chips, and Linux: the smoke test passed on the app as installed on Windows, without its window, and from the `.deb`, on the AppImage, and on the app opened from the macOS disk image. Not tried: signing, a real ChatGPT or Copilot account, and the installers by hand |
 
 ## Open items
 
@@ -90,7 +90,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 - A Safari version of the extension.
 - Settle how readers on Windows and macOS get GitHub Copilot's runtime, whose packages there hold a library that
   may not be passed on ([ADR-0025](adr/0025-packaging-the-desktop-app.md)). The plan is not offered there until then.
-- Run the workflow that packs the desktop app, and try what it makes on Windows and macOS.
+- Try the installers by hand on Windows and macOS, with a real ChatGPT plan.
 - Buy or set up certificates for Windows and macOS, so that the system does not warn before the app opens.
 - Build the desktop app for Windows and Linux on Arm.
 - A new analysis replaces a reader's corrections after asking first. It should carry them

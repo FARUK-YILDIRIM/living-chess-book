@@ -43,8 +43,8 @@ does not have it. The app has no use for it, but GitHub allows only unmodified c
 
 - **Without certificates, Windows and macOS warn before the app opens**, and macOS sends the reader to System
   Settings to allow it. A certificate for each is the way out, and is the owner's to buy.
-- A download is about 200 MB for Windows, and 270 to 320 MB for Linux, where Copilot's runtime is over a third
-  of the 660 MB once installed.
+- A download is about 200 MB for Windows, 210 MB for macOS, and 270 to 300 MB for Linux, where Copilot's
+  runtime is over a third of the 660 MB once installed.
 - **A GitHub Copilot plan works only on Linux** and with `npm run dev`. A ChatGPT plan works on all three.
 - The AppImage is made with a newer format that electron-builder still calls a beta. The older one needs a
   library that Linux systems no longer come with, and did not open here.
