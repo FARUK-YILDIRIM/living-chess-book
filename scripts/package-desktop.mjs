@@ -51,7 +51,8 @@ await build({
       onlyLoadAppFromAsar: true,
       grantFileProtocolExtraPrivileges: false,
     },
-    artifactName: 'living-chess-book-${version}-${os}-${arch}.${ext}',
+    // No version, so that the README can link to the latest release's files by name.
+    artifactName: 'living-chess-book-${os}-${arch}.${ext}',
     icon: 'desktop/icon.png',
     win: { target: 'nsis' },
     // The helper left out is for updates, which this app does not make.

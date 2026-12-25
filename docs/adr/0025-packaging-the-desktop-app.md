@@ -57,3 +57,13 @@ does not have it. The app has no use for it, but GitHub allows only unmodified c
 The owner chose the second way: the runtime is in no installer, not for Linux either, and is downloaded by the
 reader who wants it ([ADR-0026](0026-downloading-the-copilot-runtime.md)). So the plan is offered on all three
 systems, and the Linux app is smaller than this record says: about 190 MB to download, and 380 MB installed.
+
+## Later (2026-12-25), releases
+
+The owner chose GitHub Releases as the place readers download the app from, beside the extension's zip that is
+there already. It asks for no account and costs nothing. The workflow can put the installers in a **draft**
+release, but only when started by hand and asked to, and only after every system passed. That one job may write to
+the repository, and the rest still only read. It cannot publish: the owner does, after trying the draft.
+
+The installers carry no version in their names, so that the README can link straight to those of the latest
+release. A reader who does not write software then has one link to choose, and no page of files.
