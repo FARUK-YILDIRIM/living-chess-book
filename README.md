@@ -184,7 +184,7 @@ What else to know:
 
 ## Develop
 
-Requires Node.js 22.
+Requires Node.js 22 (22.13 or newer) or 24.
 
 ```bash
 npm install
@@ -243,10 +243,10 @@ opens it with an empty profile and tries the sample book, the engine and the hel
 
 ### Contributing
 
-[AGENTS.md](AGENTS.md) explains how work is done here, for people and coding agents alike: the
-commands, the process, how commits are written and the rules that are not negotiable, such as no
-book content in the repository. Bugs and ideas are welcome as
-[issues](https://github.com/FARUK-YILDIRIM/living-chess-book/issues).
+Help is welcome, with or without code. [CONTRIBUTING.md](CONTRIBUTING.md) says how to report a misread
+page without posting anything from the book, and how to send a change. [AGENTS.md](AGENTS.md) has the full account
+of how work is done here, for people and coding agents alike. Report a security problem
+[privately](SECURITY.md).
 
 ## Licence
 

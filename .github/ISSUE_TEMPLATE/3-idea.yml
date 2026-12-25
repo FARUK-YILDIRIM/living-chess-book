@@ -1,0 +1,26 @@
+name: An idea
+description: Something the app could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Please post nothing from a real book, not even to show what you mean. The sample book in the app is fine.
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do in your study, and what is in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Leave it empty if you do not know. The first answer matters more.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I would like to write it, once we agree on how.
+        - label: I would try it out.

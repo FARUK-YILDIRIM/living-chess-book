@@ -1,0 +1,39 @@
+# Checks every pull request, those from a fork too. What runs here was written by whoever sent it, so it
+# gets no secrets and may only read. Never change the event to pull_request_target, which has the project's
+# own rights and secrets. See ADR-0027.
+name: Checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        id: install
+      - run: npm run typecheck
+      # Runs even if the types are wrong, so that the sender sees both at once.
+      - run: npm test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: npm run build
+      - run: npm run build:extension
+      - run: npm run build:desktop
+      - name: Open the desktop app and try it
+        run: xvfb-run -a -s "-screen 0 1300x900x24" node scripts/smoke-desktop.mjs
