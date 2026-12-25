@@ -6,7 +6,20 @@ export const COPILOT_USAGE_URL = 'https://github.com/settings/copilot';
 /** Where a reader can take back what they allowed. */
 export const GITHUB_ACCESS_URL = 'https://github.com/settings/apps/authorizations';
 
-export interface CopilotStatus {
+/** GitHub's own program, which this plan needs and which the desktop app may not bring along. See ADR-0026. */
+export interface CopilotProgramStatus {
+  isHere: boolean;
+  /** Where GitHub publishes it, for a reader who wants to see it first. */
+  page: string;
+  /** The size of the download. */
+  bytes: number;
+  /** How much of it has come, or null while nothing is being downloaded. */
+  received: number | null;
+  /** Why the last download failed. */
+  problem: string | null;
+}
+
+export interface CopilotSignIn {
   /** False in a build that is not registered at GitHub, which then does not offer this plan. */
   isOffered: boolean;
   isSignedIn: boolean;
@@ -18,6 +31,11 @@ export interface CopilotStatus {
   code: string | null;
   /** Why the last sign-in or refresh failed. */
   problem: string | null;
+}
+
+export interface CopilotStatus extends CopilotSignIn {
+  /** Null where the program is installed already, as with `npm run dev`. */
+  program: CopilotProgramStatus | null;
 }
 
 export interface CopilotModel {

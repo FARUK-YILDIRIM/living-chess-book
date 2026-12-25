@@ -1,9 +1,9 @@
 import { app, BrowserWindow, dialog, net, protocol, session, shell } from 'electron';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createChatGptApi } from '../server/chatgpt/helper.ts';
 import { createCopilotApi } from '../server/copilot/helper.ts';
+import { packageFor } from '../server/copilot/packages.ts';
 import { gitHubClientId } from '../server/copilot/registration.ts';
 import { defaultCredentialDir } from '../server/chatgpt/credentials.ts';
 import { answerAppRequest, type AppRequest, type LocalApi } from '../server/localApi.ts';
@@ -168,17 +168,11 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const dir = defaultCredentialDir();
-    // A packaged app carries it beside its own files, since a program cannot be started from inside them.
-    const runtime = path.join(process.resourcesPath, 'copilot-runtime');
+    const program = packageFor(`${process.platform}-${process.arch}`);
     apis = [
       createChatGptApi({ dir, openBrowser: openOutside }),
-      createCopilotApi({
-        dir,
-        // Without the runtime, as in the apps for Windows and macOS, the plan is not offered. See ADR-0025.
-        clientId: !app.isPackaged || existsSync(runtime) ? gitHubClientId() : '',
-        appVersion: app.getVersion(),
-        ...(app.isPackaged ? { packageDir: runtime } : {}),
-      }),
+      // Where GitHub has no program for this computer, the plan is not offered.
+      createCopilotApi({ dir, clientId: program ? gitHubClientId() : '', appVersion: app.getVersion(), program }),
     ];
     protocol.handle(APP_SCHEME, serve);
     // Chromium would fetch its spelling dictionaries from Google as it starts, which no reader agreed

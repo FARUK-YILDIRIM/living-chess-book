@@ -464,6 +464,14 @@ const TURKISH = {
   'Copy the code and open GitHub': 'Kodu kopyala ve GitHub\'ı aç',
   'Signing out forgets the sign-in on this computer.': 'Çıkış yapınca giriş bu bilgisayardan silinir.',
   'Take back access at GitHub': 'Erişimi GitHub\'dan geri al',
+  "This plan needs a program of GitHub's own, which does not come with this app. It is downloaded once, from npm, where GitHub publishes it: about {size} MB, and 300 MB on your disk. Nothing about you or your books goes with the request. The program has licences of its own.":
+    'Bu plan için GitHub\'ın kendi programı gerekir ve bu program uygulamayla birlikte gelmez. GitHub\'ın yayımladığı yerden, npm\'den bir kez indirilir: indirme yaklaşık {size} MB, diskte 300 MB. İstekle birlikte sizinle veya kitaplarınızla ilgili hiçbir şey gitmez. Programın kendi lisansları vardır.',
+  'See it at npm': 'npm\'de gör',
+  "Download GitHub's program": 'GitHub\'ın programını indir',
+  'Downloading the program: {percent}%': 'Program indiriliyor: %{percent}',
+  'Checking and unpacking the program.': 'Program kontrol ediliyor ve açılıyor.',
+  "Delete GitHub's program": 'GitHub\'ın programını sil',
+  "Signing out forgets the sign-in on this computer, and deletes GitHub's program.": 'Çıkış yapınca giriş ve GitHub\'ın programı bu bilgisayardan silinir.',
 
   // Provider names and setup messages from settings
   Other: 'Diğer',
@@ -559,6 +567,12 @@ const TURKISH = {
     'GitHub Copilot planınızın kullanım limitine ulaştınız. Okunan kısım korunuyor. Daha sonra devam edebilir ya da Kullanımı yönet bölümüne bakabilirsiniz.',
   'This GitHub account cannot use Copilot in this app. Check its Copilot plan, or the rules of its organization.':
     'Bu GitHub hesabı bu uygulamada Copilot kullanamıyor. Hesabın Copilot planını veya kuruluşunun kurallarını kontrol edin.',
+  "Download GitHub's program for this plan.": 'Bu plan için GitHub\'ın programını indirin.',
+  "This plan needs GitHub's program. Please download it in Settings.": 'Bu plan için GitHub\'ın programı gerekir. Lütfen Ayarlar\'dan indirin.',
+  'The program could not be downloaded. Check your internet connection, and try again.': 'Program indirilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.',
+  'What arrived was not the program this app was made for, so it was deleted. Please try again later.':
+    'İnen dosya bu uygulamanın beklediği program değildi, bu yüzden silindi. Lütfen daha sonra yeniden deneyin.',
+  'The program could not be saved on this computer. It needs about 400 MB of free space.': 'Program bu bilgisayara kaydedilemedi. Yaklaşık 400 MB boş alan gerekir.',
   'GitHub Copilot could not answer. Please try again soon.': 'GitHub Copilot yanıt veremedi. Lütfen birazdan yeniden deneyin.',
   'Only this app may use this helper.': 'Bu yardımcıyı yalnızca bu uygulama kullanabilir.',
   'No such request.': 'Böyle bir istek yok.',

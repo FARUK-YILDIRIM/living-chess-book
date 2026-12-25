@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrivateFile } from '../privateFile.ts';
-import type { CopilotStatus } from '../../src/llm/copilotProtocol.ts';
+import type { CopilotSignIn } from '../../src/llm/copilotProtocol.ts';
 import { CopilotError } from './errors.ts';
 
 const CODE_URL = 'https://github.com/login/device/code';
@@ -102,7 +102,7 @@ export class GitHubAccountManager {
     });
   }
 
-  async status(): Promise<CopilotStatus> {
+  async status(): Promise<CopilotSignIn> {
     const account = this.clientId ? await this.stored() : null;
     return {
       isOffered: Boolean(this.clientId),

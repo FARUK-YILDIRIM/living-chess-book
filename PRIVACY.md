@@ -74,9 +74,11 @@ GitHub's own page, and the app asks for no access to your repositories. It keeps
 name of your GitHub account, in the same folder. What AI reading and the coach need goes straight to
 GitHub, after the same consent, and with it the date and time, the app's name and version, and a random
 number that stands for this computer. GitHub's own program, which the app runs for this, keeps each
-question in a folder there while it is answered, and the app deletes it as soon as that ends. Signing out
-deletes the sign-in and all that program kept. To end it at GitHub
-as well, use the link in Settings, or GitHub's page of
+question in a folder there while it is answered, and the app deletes it as soon as that ends. That
+program does not come with the app. It is downloaded from npm (`registry.npmjs.org`), where GitHub
+publishes it, when you select **Download GitHub's program** in Settings. npm sees your network address, as
+any site does, and the request holds nothing about you or your books. Signing out deletes the sign-in, the
+program and all it kept. To end the sign-in at GitHub as well, use the link in Settings, or GitHub's page of
 [authorized apps](https://github.com/settings/apps/authorizations).
 
 It keeps your books, notes and settings in a folder named `org.livingchessbook.app`, where your system
@@ -84,7 +86,8 @@ keeps the data of apps. Uninstalling the app can leave this folder and the sign-
 first, and delete the folders if you want nothing left.
 
 The app reaches nothing on the internet by itself, not even to look for updates. It does so only when
-you sign in to a plan, look at its settings, or agree to send something.
+you sign in to a plan, look at its settings, download GitHub's program for one, or agree to send
+something.
 
 ## The web app
 

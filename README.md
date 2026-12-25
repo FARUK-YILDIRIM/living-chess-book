@@ -130,8 +130,10 @@ for it:
   can reach a limit. It is an OpenAI preview. See
   [ADR-0012](docs/adr/0012-chatgpt-plan-through-a-local-helper.md).
 - **A GitHub Copilot plan, with no API key**, in the same places. You type a short code at GitHub, and the
-  app asks for no access to your repositories. A free plan includes little. It is offered once the
-  project has registered its app at GitHub, and for now not in the apps for Windows and macOS. See [ADR-0024](docs/adr/0024-github-copilot-plan.md).
+  app asks for no access to your repositories. A free plan includes little. The desktop app
+  first downloads GitHub's own program from npm, about 100 MB, when you ask it to. It is offered once the
+  project has registered its app at GitHub. See [ADR-0024](docs/adr/0024-github-copilot-plan.md) and
+  [ADR-0026](docs/adr/0026-downloading-the-copilot-runtime.md).
 
 Claude and Gemini subscriptions cannot be used this way, because their terms do not allow it.
 

@@ -51,3 +51,9 @@ does not have it. The app has no use for it, but GitHub allows only unmodified c
 - On Ubuntu 23.10 and later, an AppImage runs without Chromium's sandbox, which Ubuntu lets only installed apps
   use. The `.deb` sets this up, so it is the one to offer there.
 - Arm computers with Windows or Linux have no build yet.
+
+## Later (2026-12-25)
+
+The owner chose the second way: the runtime is in no installer, not for Linux either, and is downloaded by the
+reader who wants it ([ADR-0026](0026-downloading-the-copilot-runtime.md)). So the plan is offered on all three
+systems, and the Linux app is smaller than this record says.

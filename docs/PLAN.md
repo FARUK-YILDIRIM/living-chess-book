@@ -44,6 +44,7 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 38 | A desktop app in Electron, with the ChatGPT helper inside it and no port ([ADR-0023](adr/0023-electron-desktop-app.md)) | Tested, and tried on Linux in a real window: the sample book, the engine, a note kept over a restart, an analysis saved to a file, the question before closing, a page that crashes, stopping a request, a wide and a narrow window, and that nothing on the network is reached. Not tried: Windows, macOS, a real ChatGPT account |
 | 39 | A GitHub Copilot plan for AI reading and the coach, in the desktop app and `npm run dev` ([ADR-0024](adr/0024-github-copilot-plan.md)) | Tested. GitHub's own runtime was run against a stand-in for GitHub: an answer, a cut-off one, a reached limit, an ended sign-in, stopping at any moment, three at once, after a crash, and closing the app in the middle, with nothing of the book left on disk. Settings tried in a wide and a narrow window, and the runtime started from the built app. Not tried: a real account, which needs the project's app registered at GitHub first |
 | 40 | Installers of the desktop app for Windows, macOS and Linux, made and tried on GitHub's machines, and published by no one but the owner ([ADR-0025](adr/0025-packaging-the-desktop-app.md)) | The workflow passed on Windows, macOS with Apple's and with Intel's chips, and Linux: the smoke test passed on the app as installed on Windows, without its window, and from the `.deb`, on the AppImage, and on the app opened from the macOS disk image. Not tried: signing, a real ChatGPT or Copilot account, and the installers by hand |
+| 41 | GitHub's program for a Copilot plan is in no installer, and is downloaded from npm when the reader asks for it, on all three systems ([ADR-0026](adr/0026-downloading-the-copilot-runtime.md)) | Tested, with archives cut short, changed, too long, stalled and cancelled. On Linux the real package was downloaded, checked, unpacked and started by the app, and signing out deleted it. Settings tried in a wide and a narrow window, in English and Turkish. Not tried: Windows, macOS, a real account |
 
 ## Open items
 
@@ -88,8 +89,6 @@ Each task is one commit or more, with tests first where the logic is pure.
   readers install it from the Chrome Web Store, which has not been tried in Edge yet; the owner chose
   not to list it in Edge Add-ons.
 - A Safari version of the extension.
-- Settle how readers on Windows and macOS get GitHub Copilot's runtime, whose packages there hold a library that
-  may not be passed on ([ADR-0025](adr/0025-packaging-the-desktop-app.md)). The plan is not offered there until then.
 - Try the installers by hand on Windows and macOS, with a real ChatGPT plan.
 - Buy or set up certificates for Windows and macOS, so that the system does not warn before the app opens.
 - Build the desktop app for Windows and Linux on Arm.

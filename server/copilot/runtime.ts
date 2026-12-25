@@ -6,9 +6,12 @@ import type { CopilotClient } from '@microsoft/copilot-sdk';
 import type { CopilotModel } from '../../src/llm/copilotProtocol.ts';
 import type { PlanReadRequest, PlanUsage } from '../../src/llm/planProtocol.ts';
 import { CopilotError, copilotErrorFrom } from './errors.ts';
+import { programFile } from './packages.ts';
 
 const APP_NAME = 'living-chess-book';
 const TIMEOUT_MS = 180_000;
+/** The app waits a little longer than this before it quits. */
+const STOP_MS = 3000;
 /** Windows holds on to the files of a program for a moment after it ends. */
 const DELETE = { recursive: true, force: true, maxRetries: 5 } as const;
 /** What the runtime needs of the computer. Nothing else is passed on, such as a token kept there for other tools. */
@@ -18,11 +21,12 @@ export interface CopilotRuntimeOptions {
   /** A folder of the app's own, for what the runtime writes while it works. */
   dir: string;
   appVersion: string;
-  /** The folder of the runtime's package, if it is not among the installed ones. */
-  packageDir?: string;
+  /** The runtime's own program, if it is not in an installed package. */
+  programPath?: string;
   /** For tests. */
   createClient?: () => Promise<CopilotClient>;
   timeoutMs?: number;
+  stopMs?: number;
 }
 
 function platformName(): string {
@@ -31,10 +35,10 @@ function platformName(): string {
   return `${header?.glibcVersionRuntime ? 'linux' : 'linuxmusl'}-${process.arch}`;
 }
 
-function runtimeProgram(packageDir: string | undefined): string {
+/** Among this project's own packages, as with `npm run dev`. */
+function installedProgram(): string {
   const platform = platformName();
-  const dir = packageDir ?? path.dirname(createRequire(import.meta.url).resolve(`@microsoft/copilot-sdk-${platform}/package.json`));
-  return path.join(dir, 'prebuilds', platform, process.platform === 'win32' ? 'copilot-runtime.exe' : 'copilot-runtime');
+  return path.join(path.dirname(createRequire(import.meta.url).resolve(`@microsoft/copilot-sdk-${platform}/package.json`)), programFile(platform));
 }
 
 /** Everything the runtime keeps goes in the app's folder, even what it would put in the home folder. */
@@ -68,6 +72,8 @@ async function unlessEnded<T>(work: Promise<T>, ending: AbortSignal): Promise<T>
  */
 export class CopilotRuntime {
   private client: Promise<CopilotClient> | null = null;
+  /** The latest one, also while it starts, so that one that never answers can be ended. */
+  private spawned: CopilotClient | null = null;
   /** A runtime that is ending clears what it left, which must not catch the next one at work. */
   private closing: Promise<void>;
 
@@ -91,17 +97,18 @@ export class CopilotRuntime {
   }
 
   private async start(): Promise<CopilotClient> {
-    const { dir, appVersion, packageDir } = this.options;
+    const { dir, appVersion, programPath } = this.options;
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const { CopilotClient: Client, RuntimeConnection } = await import('@microsoft/copilot-sdk');
     const client = new Client({
       mode: 'empty',
-      runtime: RuntimeConnection.forSpawnedStdio({ path: runtimeProgram(packageDir), baseDirectory: dir, workingDirectory: dir, env: runtimeEnvironment(dir) }),
+      runtime: RuntimeConnection.forSpawnedStdio({ path: programPath ?? installedProgram(), baseDirectory: dir, workingDirectory: dir, env: runtimeEnvironment(dir) }),
       // Only the account a reader connected here counts, and not one another tool signed in to.
       github: { useLoggedInUser: false },
       observability: { logLevel: 'error' },
       clientInfo: { applicationName: APP_NAME, applicationVersion: appVersion },
     });
+    this.spawned = client;
     await client.start();
     return client;
   }
@@ -204,7 +211,9 @@ export class CopilotRuntime {
     const { client } = this;
     this.client = null;
     this.closing = this.closing.then(async () => {
+      const force = setTimeout(() => void this.spawned?.forceStop().catch(() => {}), this.options.stopMs ?? STOP_MS);
       await client?.then((running) => running.stop()).catch(() => {});
+      clearTimeout(force);
       // It keeps writing until it has ended, so only now is what it wrote gone for good.
       await this.deleteConversations();
     });

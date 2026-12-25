@@ -57,9 +57,10 @@ describe('translateMessage', () => {
       'server/copilot/errors.ts',
       'server/copilot/runtime.ts',
       'server/copilot/helper.ts',
+      'server/copilot/program.ts',
     ];
     const messages = new Set<string>();
-    const pattern = /(?:'|`)((?:[A-Z][a-z']*|OpenAI's)(?: [^'`\n]*)?[.!])(?:'|`)|"((?:[A-Z][a-z]*)(?: [^"\n]*)?\.)"/g;
+    const pattern = /(?:'|`)((?:[A-Z][A-Za-z']*)(?: [^'`\n]*)?[.!])(?:'|`)|"((?:[A-Z][A-Za-z']*)(?: [^"\n]*)?\.)"/g;
     const strip = (text: string) => text.replace(/\$\{reference\}/g, '').replace(/\\'/g, "'");
     for (const file of files) {
       for (const match of read(file).matchAll(pattern)) {

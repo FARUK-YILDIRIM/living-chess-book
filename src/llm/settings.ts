@@ -24,6 +24,8 @@ export interface ChatGptState {
 
 /** The same for a GitHub Copilot plan. */
 export interface CopilotState {
+  /** GitHub's own program has to be downloaded first. */
+  needsProgram?: boolean;
   isSignedIn: boolean;
   account?: string | null;
 }
@@ -108,7 +110,10 @@ export function resolveProvider(
 
   if (provider === COPILOT_PLAN) {
     const model = (settings.otherModels[COPILOT_PLAN] ?? '').trim();
-    const problem = !copilot.isSignedIn ? 'Sign in with your GitHub account.' : !model ? 'Choose a model.' : null;
+    let problem: string | null = null;
+    if (copilot.needsProgram) problem = "Download GitHub's program for this plan.";
+    else if (!copilot.isSignedIn) problem = 'Sign in with your GitHub account.';
+    else if (!model) problem = 'Choose a model.';
     return {
       destination: 'GitHub Copilot, using your plan',
       model,

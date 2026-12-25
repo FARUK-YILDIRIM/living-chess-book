@@ -131,6 +131,7 @@ export function useAiSettings(): AiSettingsControl {
   const chatGpt = useChatGptAccount();
   const { isSignedIn, isPlanEnabled, email } = chatGpt.status;
   const copilot = useCopilotAccount();
+  const { needsProgram } = copilot;
   const { isSignedIn: isCopilotSignedIn, account } = copilot.status;
   // The extension has no helper to hold a sign-in to a plan, so a choice of one falls back to the default.
   const settings = useMemo(
@@ -138,8 +139,8 @@ export function useAiSettings(): AiSettingsControl {
     [current.settings],
   );
   const resolved = useMemo(
-    () => resolveProvider(settings, current.keys, { chatGpt: { isSignedIn, isPlanEnabled, email }, copilot: { isSignedIn: isCopilotSignedIn, account } }),
-    [settings, current.keys, isSignedIn, isPlanEnabled, email, isCopilotSignedIn, account],
+    () => resolveProvider(settings, current.keys, { chatGpt: { isSignedIn, isPlanEnabled, email }, copilot: { needsProgram, isSignedIn: isCopilotSignedIn, account } }),
+    [settings, current.keys, isSignedIn, isPlanEnabled, email, needsProgram, isCopilotSignedIn, account],
   );
 
   return { settings, keys: current.keys, resolved, chatGpt, copilot, isLoaded, saveProblem, change, setKey, setCustomUrl, setRememberKeys, forgetKeys };

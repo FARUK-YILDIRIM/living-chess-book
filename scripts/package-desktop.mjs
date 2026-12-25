@@ -7,7 +7,6 @@
 // Nothing is published. A build is signed only if the certificates electron-builder looks for are
 // given, as docs/releasing-desktop.md describes. See ADR-0025.
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, Platform } from 'electron-builder';
@@ -16,15 +15,11 @@ import { build, Platform } from 'electron-builder';
 process.chdir(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 const APP = 'dist-desktop';
 const OUT = path.join('release', 'desktop');
-if (!fs.existsSync(path.join(APP, 'main.js'))) throw new Error('Run npm run build:desktop first.');
+// The build writes the notices last, and electron-builder would pack an app without them.
+if (!fs.existsSync(path.join(APP, 'THIRD_PARTY_NOTICES.txt'))) throw new Error('Run npm run build:desktop first.');
 
 const isDirOnly = process.argv.includes('--dir');
 const isSigned = Boolean(process.env.CSC_LINK || process.env.CSC_NAME);
-/**
- * GitHub Copilot's runtime goes only into the Linux app. For Windows and macOS it holds a library of
- * Microsoft's whose licence does not let us pass it on. See ADR-0025.
- */
-const runtime = process.platform !== 'linux' ? null : path.dirname(createRequire(import.meta.url).resolve(`@microsoft/copilot-sdk-${process.platform}-${process.arch}/package.json`));
 
 fs.rmSync(OUT, { recursive: true, force: true });
 await build({
@@ -42,7 +37,6 @@ await build({
     // The app looks for no new versions, so it carries no address to look at.
     publish: null,
     extraResources: [
-      ...(runtime ? [{ from: runtime, to: 'copilot-runtime' }, { from: 'scripts/licences/copilot-runtime.txt', to: 'COPILOT_RUNTIME_LICENCE.txt' }] : []),
       // Electron's licence and Chromium's are put there by electron-builder.
       { from: path.join(APP, 'LICENSE'), to: 'LICENSE.txt' },
       { from: path.join(APP, 'THIRD_PARTY_NOTICES.txt'), to: 'THIRD_PARTY_NOTICES.txt' },

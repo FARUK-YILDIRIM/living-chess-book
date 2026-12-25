@@ -64,3 +64,8 @@ while Settings shows them.
 - Some models take only one image in a request, while a stretch of text over two pages needs two.
 - Signing out forgets the sign-in here. GitHub ends it only for apps that hold a secret, which an app
   that readers run cannot, so Settings links to the page where a reader can end it.
+
+## Later (2026-12-25)
+
+The runtime does not come with the app. A reader who chooses the plan downloads it from npm
+([ADR-0026](0026-downloading-the-copilot-runtime.md)). Signing out deletes it too.

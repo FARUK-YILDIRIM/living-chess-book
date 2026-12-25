@@ -5,6 +5,7 @@
 //   node scripts/smoke-desktop.mjs --packed            the app in release/desktop/, from npm run package:desktop
 //   node scripts/smoke-desktop.mjs path/to/program     one installed or packed elsewhere
 //   node scripts/smoke-desktop.mjs --screenshot a.png  keeps a picture of the end
+//   node scripts/smoke-desktop.mjs --download          also downloads GitHub's program from npm, about 100 MB
 //
 // It uses a throwaway folder for the app's data. On Linux it needs a display, such as from xvfb-run.
 import { execFileSync, spawn } from 'node:child_process';
@@ -20,9 +21,14 @@ import { setTimeout as wait } from 'node:timers/promises';
 const args = process.argv.slice(2);
 const shotAt = args.indexOf('--screenshot');
 const [shot] = shotAt < 0 ? [] : args.splice(shotAt, 2).slice(1);
+const downloadAt = args.indexOf('--download');
+const isDownloading = downloadAt >= 0;
+if (isDownloading) args.splice(downloadAt, 1);
 const given = args[0] === '--packed' ? packedProgram() : args[0];
 const program = given ? path.resolve(given) : createRequire(import.meta.url)('electron');
 const STEP_MS = 40_000;
+const DOWNLOAD_MS = 300_000;
+const NPM = 'registry.npmjs.org';
 
 function packedProgram() {
   const out = path.join('release', 'desktop');
@@ -49,6 +55,16 @@ function makeCertificate() {
 
 // A packaged app trusts no certificate named from outside, so there the stand-in could not be used.
 const certificate = given ? null : makeCertificate();
+/** Node.js takes one file of certificates, and this computer may need one of its own to reach npm. */
+function trustedToo() {
+  const own = process.env.NODE_EXTRA_CA_CERTS;
+  if (!certificate || !own) return certificate?.file ?? own;
+  const both = path.join(profile, 'trusted.pem');
+  fs.writeFileSync(both, `${fs.readFileSync(own, 'utf8')}\n${certificate.cert}`);
+  return both;
+}
+const trusted = trustedToo();
+
 /** The requests to the stand-in, which never answers. */
 const waiting = [];
 const standIn = https.createServer(certificate ?? {}, (request, response) => {
@@ -71,6 +87,10 @@ const proxy = http.createServer((request, response) => {
 proxy.on('connect', (request, socket) => {
   asked.push(request.url.replace(/:443$/, ''));
   socket.on('error', () => {});
+  if (isLettingOut && request.url === `${NPM}:443`) {
+    letOut(request.url, socket);
+    return;
+  }
   if (!certificate || request.url !== 'api.openai.com:443') {
     socket.end('HTTP/1.1 502 Not let out\r\n\r\n');
     return;
@@ -83,6 +103,22 @@ proxy.on('connect', (request, socket) => {
   socket.on('close', () => tunnel.destroy());
 });
 await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+
+/** Only for `--download`, and only to npm. Goes through this computer's own proxy, if it has one. */
+let isLettingOut = false;
+function letOut(address, socket) {
+  const [host, port] = address.split(':');
+  const own = process.env.HTTPS_PROXY ?? process.env.https_proxy;
+  const via = own ? new URL(own) : null;
+  const tunnel = net.connect(Number(via ? via.port || 80 : port), via ? via.hostname : host, () => {
+    // With a proxy, its own answer is the one the app gets.
+    if (via) tunnel.write(`CONNECT ${address} HTTP/1.1\r\nHost: ${address}\r\n${via.username ? `Proxy-Authorization: Basic ${Buffer.from(`${decodeURIComponent(via.username)}:${decodeURIComponent(via.password)}`).toString('base64')}\r\n` : ''}\r\n`);
+    else socket.write('HTTP/1.1 200 OK\r\n\r\n');
+    tunnel.pipe(socket).pipe(tunnel);
+  });
+  tunnel.on('error', () => socket.destroy());
+  socket.on('close', () => tunnel.destroy());
+}
 const proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
 const { NO_PROXY: _a, no_proxy: _b, ...inherited } = process.env;
 const environment = {
@@ -91,9 +127,9 @@ const environment = {
   HOME: home,
   USERPROFILE: home,
   NODE_USE_ENV_PROXY: '1',
-  // A made-up registration at GitHub, so that only a missing runtime can keep the Copilot plan from being offered.
+  // A made-up registration at GitHub, without which the Copilot plan is not offered.
   LIVING_CHESS_BOOK_GITHUB_CLIENT_ID: 'made-up',
-  ...(certificate ? { NODE_EXTRA_CA_CERTS: certificate.file } : {}),
+  ...(trusted ? { NODE_EXTRA_CA_CERTS: trusted } : {}),
   ...Object.fromEntries(['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy'].map((name) => [name, proxyUrl])),
 };
 
@@ -118,10 +154,10 @@ function open() {
   return { child, ended, errors: () => errors };
 }
 
-async function until(what, check) {
+async function until(what, check, limit = STEP_MS) {
   const start = Date.now();
   let last;
-  while (Date.now() - start < STEP_MS) {
+  while (Date.now() - start < limit) {
     last = await check().catch((cause) => cause);
     if (last && !(last instanceof Error)) return last;
     await wait(250);
@@ -241,21 +277,53 @@ try {
   nothingAsked();
   step('nothing is sent on opening the app, even when signed in');
 
-  // The packed apps for Windows and macOS come without Copilot's runtime. See ADR-0025.
-  const isPackedWithout = Boolean(given) && process.platform !== 'linux';
-  const { isOffered } = await page.run(`fetch('/local-api/copilot/status', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
-  if (isOffered === isPackedWithout) throw new Error(isOffered ? 'The GitHub Copilot plan is offered, but cannot work here.' : 'The GitHub Copilot plan is not offered.');
-  if (isPackedWithout) {
-    step('the GitHub Copilot plan is not offered, as its runtime is not in this app');
+  // GitHub's program for a Copilot plan does not come with the app. See ADR-0026.
+  const copilot = (route, method = 'GET') => page.run(`fetch('/local-api/copilot${route}', { method: '${method}', headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
+  const onlyAsked = (host) => {
+    const others = asked.filter((one) => one !== host);
+    if (!asked.length || others.length) throw new Error(`The app should have asked only ${host}, and asked ${asked.join(', ') || 'no one'}.`);
+    asked.length = 0;
+  };
+  const offer = await copilot('/status');
+  if (!offer.isOffered || offer.program?.isHere !== false) throw new Error(`The GitHub Copilot plan is not offered as it should be: ${JSON.stringify(offer)}`);
+  const downloaded = () =>
+    until('the download', async () => {
+      const { program } = await copilot('/status');
+      return program.received === null && program;
+    }, DOWNLOAD_MS);
+  await copilot('/download', 'POST');
+  const refused = await downloaded();
+  if (refused.isHere || !refused.problem) throw new Error(`A download that was refused went unnoticed: ${JSON.stringify(refused)}`);
+  onlyAsked(NPM);
+  step("GitHub's program is asked for at npm only, and a refusal is told");
+
+  if (isDownloading) {
+    isLettingOut = true;
+    await copilot('/download', 'POST');
+    const start = Date.now();
+    const { isHere, problem } = await downloaded();
+    isLettingOut = false;
+    if (!isHere) throw new Error(`GitHub's program was not downloaded: ${problem}`);
+    onlyAsked(NPM);
+    step(`GitHub's program is downloaded from npm, checked and unpacked, in ${Math.round((Date.now() - start) / 1000)} s`);
   } else {
-    // Everything is refused on the way to GitHub, so this can only fail. That it got as far as asking
-    // shows that Copilot's runtime, a program of its own, is there and starts.
-    fs.writeFileSync(path.join(home, '.config', 'chess-coach', 'copilot-credentials.json'), JSON.stringify({ account: { id: 'made-up', login: null, accessToken: 'made-up' } }));
-    const { error } = await page.run(`fetch('/local-api/copilot/models', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
-    const strangers = asked.filter((host) => host !== 'api.github.com');
-    if (!error || !asked.length || strangers.length) throw new Error(`Copilot's runtime did not ask GitHub: ${JSON.stringify(error)} ${asked.join(', ')}`);
-    step("GitHub Copilot's runtime starts, and asks only GitHub");
+    // The same package, as npm installed it for this project.
+    const name = `${process.platform}-${process.arch}`;
+    const installed = path.dirname(createRequire(import.meta.url).resolve(`@microsoft/copilot-sdk-${name}/package.json`));
+    const folder = path.join(home, '.config', 'chess-coach', 'copilot-program');
+    const { version } = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'));
+    fs.mkdirSync(folder, { recursive: true });
+    fs.symlinkSync(installed, path.join(folder, `${version}-${name}`), 'junction');
+    fs.writeFileSync(path.join(folder, `${version}-${name}.complete`), '');
   }
+
+  // Everything is refused on the way to GitHub, so this can only fail. That it got as far as asking
+  // shows that GitHub's program is whole, and starts.
+  fs.writeFileSync(path.join(home, '.config', 'chess-coach', 'copilot-credentials.json'), JSON.stringify({ account: { id: 'made-up', login: null, accessToken: 'made-up' } }));
+  const { error } = await copilot('/models');
+  if (!error) throw new Error("Copilot's runtime gave an answer that GitHub never sent.");
+  onlyAsked('api.github.com');
+  step("GitHub's program starts, and asks only GitHub");
 
   // Electron says that the page stopped waiting in one way only, which a new version could change. See W-7D41E2.
   if (certificate) {
@@ -267,6 +335,9 @@ try {
     await until('the request to the model to stop', async () => !request.isOpen);
     step('stopping in the page stops the request to the model');
   } else console.log(`  --  stopping was not tried, ${given ? 'as this is a packaged app' : 'as there is no openssl here'}`);
+  const { program } = await copilot('/sign-out', 'POST');
+  if (program.isHere || fs.existsSync(path.join(home, '.config', 'chess-coach', 'copilot-program'))) throw new Error("Signing out left GitHub's program behind.");
+  step("signing out deletes GitHub's program");
   await close(page);
 } catch (cause) {
   console.error(`  FAILED  ${cause.message}`);

@@ -8,8 +8,9 @@ import { GitHubAccountManager } from '../server/copilot/account';
 import { copilotErrorFrom } from '../server/copilot/errors';
 import { createCopilotApi } from '../server/copilot/helper';
 import { gitHubClientId } from '../server/copilot/registration';
+import { CopilotRuntime } from '../server/copilot/runtime';
 import { createReader } from '../src/llm/providers';
-import { COPILOT_API, type CopilotStatus } from '../src/llm/copilotProtocol';
+import { COPILOT_API, type CopilotSignIn } from '../src/llm/copilotProtocol';
 import { COPILOT_PLAN, DEFAULT_SETTINGS, resolveProvider, settingsFromStorage } from '../src/llm/settings';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -50,7 +51,7 @@ afterEach(async () => {
 const manager = (clientId = 'Iv1.test') => new GitHubAccountManager({ dir, clientId, fetch: fetchFromGitHub });
 
 /** Lets one wait for the reader pass, with the requests and the file writes that follow it. */
-async function wait(ms: number, account: GitHubAccountManager): Promise<CopilotStatus> {
+async function wait(ms: number, account: GitHubAccountManager): Promise<CopilotSignIn> {
   await vi.advanceTimersByTimeAsync(ms);
   // Files are real, so their work ends outside the pretended time.
   for (let i = 0; i < 40; i += 1) await new Promise((resolve) => setImmediate(resolve));
@@ -433,6 +434,22 @@ describe('asking a Copilot model', () => {
     expect(await readdir(dir)).toEqual(['copilot-credentials.json']);
   });
 
+  it.skipIf(process.platform === 'win32')('ends a program that starts and never answers', async () => {
+    vi.useRealTimers();
+    const programPath = path.join(dir, 'silent');
+    const pidFile = path.join(dir, 'pid');
+    await writeFile(programPath, `#!/bin/sh\necho $$ > '${pidFile}'\nexec sleep 60\n`, { mode: 0o700 });
+    const runtime = new CopilotRuntime({ dir: path.join(dir, 'runtime'), appVersion: '1', programPath, stopMs: 50 });
+    const listing = runtime.listModels('token');
+    listing.catch(() => {});
+    await vi.waitFor(() => expect(existsSync(pidFile)).toBe(true), 10_000);
+    const pid = Number(await vi.waitFor(async () => (await readFile(pidFile, 'utf8')).trim() || Promise.reject(new Error('Not yet'))));
+    await runtime.forgetAll();
+    expect(() => process.kill(pid, 0)).toThrow();
+    expect(existsSync(path.join(dir, 'runtime'))).toBe(false);
+    await expect(listing).rejects.toThrow();
+  });
+
   it('stops a model that takes too long', async () => {
     const { ask, sessions } = await apiWith((session) => session.stopped, 1000);
     const waiting = ask('/read', REQUEST);
@@ -510,6 +527,7 @@ describe('the Copilot plan in the page', () => {
 
   it('is ready once the reader has signed in and chosen a model', () => {
     expect(resolveProvider(settings, {}).problem).toBe('Sign in with your GitHub account.');
+    expect(resolveProvider(settings, {}, { copilot: { needsProgram: true, isSignedIn: true, account: 'one' } })).toMatchObject({ problem: "Download GitHub's program for this plan.", config: null });
     const ready = resolveProvider(settings, {}, { copilot: { isSignedIn: true, account: 'one' } });
     expect(ready).toMatchObject({ problem: null, plan: 'copilot', needsKey: false, config: { kind: 'copilot-plan', apiKey: '', model: 'sees' } });
     expect(resolveProvider({ ...settings, otherModels: {} }, {}, { copilot: { isSignedIn: true, account: 'one' } }).problem).toBe('Choose a model.');

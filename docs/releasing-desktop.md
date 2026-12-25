@@ -15,9 +15,7 @@ Only the owner publishes a release. See [ADR-0025](adr/0025-packaging-the-deskto
      [ADR-0024](adr/0024-github-copilot-plan.md).
 2. **Read OpenAI's terms and brand rules** for Sign in with ChatGPT, and sign in with a real account.
    They could not be opened while this was built.
-3. **Decide how Windows and macOS get GitHub Copilot's runtime**, which these apps leave out for now because of a
-   licence in it. See [ADR-0025](adr/0025-packaging-the-desktop-app.md).
-4. **Decide on certificates**, below.
+3. **Decide on certificates**, below.
 
 ## Making the installers
 
@@ -31,6 +29,11 @@ npm run package:desktop
 ```
 
 They are then in `release/desktop/`.
+
+When `@microsoft/copilot-sdk` is updated, a test fails until `server/copilot/packages.ts` holds the new version and
+its checksums from `package-lock.json`. The sizes are the `content-length` that npm gives for each address. The
+workflow downloads the package on each system, and so tries all of them. A version of GitHub's program that npm
+no longer had would leave readers without that plan, so see that it can be downloaded before a release.
 
 ## Certificates
 

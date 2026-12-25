@@ -52,18 +52,18 @@ jobs:
           $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Living Chess Book.exe' | Select-Object -First 1
           if (-not $app) { throw 'The installer installed nothing.' }
           if (Test-Path "$env:LOCALAPPDATA/living-chess-book-updater") { throw 'The installer left a copy of itself behind.' }
-          node scripts/smoke-desktop.mjs $app.FullName
+          node scripts/smoke-desktop.mjs --download $app.FullName
       - name: Open the disk image and try the app in it on macOS
         if: runner.os == 'macOS'
         run: |
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" release/desktop/*.dmg
-          node scripts/smoke-desktop.mjs "$RUNNER_TEMP/disk/Living Chess Book.app/Contents/MacOS/Living Chess Book"
+          node scripts/smoke-desktop.mjs --download "$RUNNER_TEMP/disk/Living Chess Book.app/Contents/MacOS/Living Chess Book"
       - name: Try the AppImage, then install and try the .deb on Linux
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a -s "-screen 0 1300x900x24" node scripts/smoke-desktop.mjs release/desktop/*.AppImage
           sudo apt-get update && sudo apt-get install -y ./release/desktop/*.deb
-          xvfb-run -a -s "-screen 0 1300x900x24" node scripts/smoke-desktop.mjs "/opt/Living Chess Book/living-chess-book"
+          xvfb-run -a -s "-screen 0 1300x900x24" node scripts/smoke-desktop.mjs --download "/opt/Living Chess Book/living-chess-book"
 
       - uses: actions/upload-artifact@v6
         with:
