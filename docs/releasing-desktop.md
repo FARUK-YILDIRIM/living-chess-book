@@ -28,8 +28,7 @@ Only the owner publishes a release. It holds the desktop app and the extension's
    failed jobs** on the run's page. The draft follows.
 4. Read the draft and try its files. Only people who can write to the repository see it.
 5. Choose **Publish release**. This makes the version's tag too. The README links to the files of the latest
-   release by name, so every release needs all of them. Before 0.2.0 is published those links lead nowhere, so
-   publish it first, and then merge the branch that adds them.
+   release by name, so every release needs all of them.
 
 Every push also packs and tries the app, and keeps the installers at the bottom of the run's page for 14 days.
 To make them for one system on its own computer:
