@@ -56,4 +56,4 @@ does not have it. The app has no use for it, but GitHub allows only unmodified c
 
 The owner chose the second way: the runtime is in no installer, not for Linux either, and is downloaded by the
 reader who wants it ([ADR-0026](0026-downloading-the-copilot-runtime.md)). So the plan is offered on all three
-systems, and the Linux app is smaller than this record says.
+systems, and the Linux app is smaller than this record says: about 190 MB to download, and 380 MB installed.
