@@ -91,6 +91,8 @@ const environment = {
   HOME: home,
   USERPROFILE: home,
   NODE_USE_ENV_PROXY: '1',
+  // A made-up registration at GitHub, so that only a missing runtime can keep the Copilot plan from being offered.
+  LIVING_CHESS_BOOK_GITHUB_CLIENT_ID: 'made-up',
   ...(certificate ? { NODE_EXTRA_CA_CERTS: certificate.file } : {}),
   ...Object.fromEntries(['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy'].map((name) => [name, proxyUrl])),
 };
@@ -156,6 +158,8 @@ async function connect() {
     });
   await send('Log.enable');
   await send('Runtime.enable');
+  // The app hides the notebook in a narrow window, and the screens of GitHub's machines differ.
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 0, mobile: false });
   const run = async (expression) => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
@@ -198,7 +202,7 @@ try {
   step(`the sample book is read, with ${marks} marks on its page`);
 
   await press(page, 'Engine');
-  await until('the engine', () => page.run(`/Depth \\d+/.test(document.body.innerText)`));
+  await until('the engine', () => page.run(`/depth \\d+/i.test(document.body.innerText)`));
   step('the engine runs');
 
   const ask = (route, init = '{}') => page.run(`fetch('/local-api/chatgpt${route}', { headers: { 'x-living-chess-book': '1' }, ...${init} }).then((reply) => reply.json())`);
@@ -238,9 +242,10 @@ try {
   step('nothing is sent on opening the app, even when signed in');
 
   // The packed apps for Windows and macOS come without Copilot's runtime. See ADR-0025.
-  if (given && process.platform !== 'linux') {
-    const { isOffered } = await page.run(`fetch('/local-api/copilot/status', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
-    if (isOffered !== false) throw new Error('The GitHub Copilot plan is offered, but cannot work here.');
+  const isPackedWithout = Boolean(given) && process.platform !== 'linux';
+  const { isOffered } = await page.run(`fetch('/local-api/copilot/status', { headers: { 'x-living-chess-book': '1' } }).then((reply) => reply.json())`);
+  if (isOffered === isPackedWithout) throw new Error(isOffered ? 'The GitHub Copilot plan is offered, but cannot work here.' : 'The GitHub Copilot plan is not offered.');
+  if (isPackedWithout) {
     step('the GitHub Copilot plan is not offered, as its runtime is not in this app');
   } else {
     // Everything is refused on the way to GitHub, so this can only fail. That it got as far as asking

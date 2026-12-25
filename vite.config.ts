@@ -12,5 +12,6 @@ export default defineConfig({
   },
   clearScreen: false,
   server: { port: 5183, strictPort: true },
-  test: { include: ['tests/**/*.test.ts'] },
+  // A few tests take over a second, and four times as long on GitHub's slowest machines.
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 });
