@@ -102,7 +102,8 @@ changes need none. Records are history: one that no longer holds is marked `supe
 | `scripts` | Measuring scripts, asset copying, and building and trying the extension and the desktop app |
 | `extension` | The extension's own files, such as the script that opens the app in a tab |
 | `docs` | SPEC, PLAN, ADRs and measured results |
-| `.github/workflows` | Packs the desktop app on each system and tries it. It publishes nothing |
+| `.github/workflows` | Packs the desktop app on each system and tries it. Asked to, it makes a draft release. It publishes nothing |
+| `docs/releases` | What each release says is new, from 0.2.0 on |
 | `docs/store` | The Chrome Web Store and Firefox Add-ons listings, their screenshots and promo tile |
 | `docs/images` | Images for the README, taken from the sample book only |
 | `docs/why` | Why Trail records, for decisions inside the code ([.why.json](.why.json)) |

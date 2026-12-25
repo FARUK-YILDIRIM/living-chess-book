@@ -1,6 +1,6 @@
 # Releasing the desktop app
 
-Only the owner publishes a release. See [ADR-0025](adr/0025-packaging-the-desktop-app.md).
+Only the owner publishes a release. It holds the desktop app and the extension's zip for Chrome and Edge. See [ADR-0025](adr/0025-packaging-the-desktop-app.md).
 
 ## Before the first release
 
@@ -17,11 +17,22 @@ Only the owner publishes a release. See [ADR-0025](adr/0025-packaging-the-deskto
    They could not be opened while this was built.
 3. **Decide on certificates**, below.
 
-## Making the installers
+## Making a release
 
-Set the new version in `package.json`. Push it, and the **Desktop app** workflow packs and tries the app on
-each system. The installers are at the bottom of the run's page. To make them for one system on its own
-computer:
+1. Set the new version in `package.json` with `npm version <version> --no-git-tag-version`, and write what is new
+   in `docs/releases/<version>.md`. Commit both and push.
+2. Start the **Desktop app** workflow by hand, from the **Actions** page, with **Put the installers in a draft
+   release** ticked. It packs the app and tries it on each system, and only if all of them pass makes a draft in
+   **Releases**. Starting it again replaces the draft's files, and keeps its text.
+3. If GitHub had no machine free for one system, which happens for Macs with Apple's chip, choose **Re-run
+   failed jobs** on the run's page. The draft follows.
+4. Read the draft and try its files. Only people who can write to the repository see it.
+5. Choose **Publish release**. This makes the version's tag too. The README links to the files of the latest
+   release by name, so every release needs all of them. Before 0.2.0 is published those links lead nowhere, so
+   publish it first, and then merge the branch that adds them.
+
+Every push also packs and tries the app, and keeps the installers at the bottom of the run's page for 14 days.
+To make them for one system on its own computer:
 
 ```bash
 npm ci

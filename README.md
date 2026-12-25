@@ -54,13 +54,40 @@ Then click its button in the toolbar, and try the sample book or open a PDF of y
 
 An unpacked extension keeps its books and notes only while it is loaded from the same folder.
 
+### Desktop app
+
+The same app in a window of its own. Choose it to use AI reading and the coach with a ChatGPT plan you
+already pay for, which an extension cannot do. This is its first version, and nobody has signed in with a
+real ChatGPT account yet.
+
+| Your computer | Download |
+|---|---|
+| Windows 10 or later | [living-chess-book-win-x64.exe](https://github.com/FARUK-YILDIRIM/living-chess-book/releases/latest/download/living-chess-book-win-x64.exe) |
+| Mac with an Apple chip (M1 or later), macOS 13 or later | [living-chess-book-mac-arm64.dmg](https://github.com/FARUK-YILDIRIM/living-chess-book/releases/latest/download/living-chess-book-mac-arm64.dmg) |
+| Mac with an Intel chip, macOS 13 or later | [living-chess-book-mac-x64.dmg](https://github.com/FARUK-YILDIRIM/living-chess-book/releases/latest/download/living-chess-book-mac-x64.dmg) |
+| Ubuntu or Debian | [living-chess-book-linux-amd64.deb](https://github.com/FARUK-YILDIRIM/living-chess-book/releases/latest/download/living-chess-book-linux-amd64.deb) |
+| Another Linux | [living-chess-book-linux-x86_64.AppImage](https://github.com/FARUK-YILDIRIM/living-chess-book/releases/latest/download/living-chess-book-linux-x86_64.AppImage) |
+
+The app is not signed yet, so Windows and macOS warn you the first time:
+
+- **Windows:** Edge may hold the file back at first. Choose **Keep** for it in the list of downloads. Then open it,
+  and in the blue window choose **More info**, then **Run anyway**.
+- **macOS:** open the `.dmg` and drag the app into **Applications**. Try to open it once, then go to
+  **System Settings, Privacy & Security** and choose **Open Anyway**.
+- **Ubuntu or Debian:** open the `.deb` with your system's app for software, or run
+  `sudo apt install ./living-chess-book-linux-amd64.deb` in the folder it is in.
+- **The AppImage:** allow it to run as a program in the file's properties, then open it.
+
+It keeps its books and notes apart from the extension's. It does not look for new versions by itself, so
+come back to the [Releases](https://github.com/FARUK-YILDIRIM/living-chess-book/releases) page for them.
+
 ## Private by design
 
-- Your books, notes and settings stay in your browser, on your computer. There are no accounts, no
-  analytics and no servers of our own.
+- Your books, notes and settings stay in your browser or the desktop app, on your computer. There are
+  no accounts, no analytics and no servers of our own.
 - The engine runs on your computer.
 - AI reading and the coach are optional. They send only what they say they send, only after you
-  agree, and only to the provider you chose, with your own API key.
+  agree, and only to the provider you chose, with your own API key or plan.
 - The extension asks for no access to the websites you visit.
 
 See [PRIVACY.md](PRIVACY.md).
@@ -195,11 +222,9 @@ npm run eval:local -- /path/to/book.pdf /path/to/truth.json
 It prints aggregate numbers only. `npm run eval:llm` does the same for AI reading, without
 calling any API. See the top of [scripts/eval-llm.ts](scripts/eval-llm.ts).
 
-### Desktop app
+### Build the desktop app
 
-The same app in a window of its own, for Windows, macOS and Linux. It is for readers who want to use an
-AI plan they already pay for, which the extension cannot do. It has not been released, and has been
-tried only on Linux. To build it and open it:
+To build the [desktop app](#desktop-app) and open it:
 
 ```bash
 npm run desktop
@@ -211,8 +236,7 @@ To make an installer for the system you are on, which goes into `release/desktop
 npm run package:desktop
 ```
 
-It uses [Electron](https://www.electronjs.org), which is downloaded the first time. It keeps its books
-and notes apart from the extension's and the web app's. To check a build, `node scripts/smoke-desktop.mjs`
+It uses [Electron](https://www.electronjs.org), which is downloaded the first time. To check a build, `node scripts/smoke-desktop.mjs`
 opens it with an empty profile and tries the sample book, the engine and the helper. See
 [ADR-0023](docs/adr/0023-electron-desktop-app.md), and
 [releasing-desktop.md](docs/releasing-desktop.md) for installers and certificates.

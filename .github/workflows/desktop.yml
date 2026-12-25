@@ -1,9 +1,15 @@
 # Checks the app, then packs the desktop app on each system and tries what came out. Nothing is
-# published: the installers are kept with the run, for the owner to fetch. See ADR-0025.
+# published: the installers are kept with the run, and go into a draft release only if someone asks for
+# one as they start it by hand. See ADR-0025, and docs/releasing-desktop.md.
 name: Desktop app
 
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Put the installers in a draft release, for the version in package.json
+        type: boolean
+        default: false
   push:
     paths-ignore:
       - 'docs/**'
@@ -14,8 +20,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  # A push takes the place of the one before it, but must not cut short the making of a draft.
+  group: desktop-${{ github.ref }}-${{ inputs.draft && 'draft' || 'check' }}
+  cancel-in-progress: ${{ !inputs.draft }}
 
 jobs:
   pack:
@@ -65,6 +72,21 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ./release/desktop/*.deb
           xvfb-run -a -s "-screen 0 1300x900x24" node scripts/smoke-desktop.mjs --download "/opt/Living Chess Book/living-chess-book"
 
+      # A release holds the extension too, for loading it by hand. Firefox takes only what Mozilla signed.
+      - name: Build the extension
+        if: runner.os == 'Linux'
+        run: npm run build:extension
+      - uses: actions/upload-artifact@v6
+        if: runner.os == 'Linux'
+        with:
+          name: living-chess-book-extension
+          path: |
+            release/living-chess-book-*.zip
+            !release/living-chess-book-firefox-*.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
       - uses: actions/upload-artifact@v6
         with:
           name: living-chess-book-${{ matrix.name }}
@@ -77,3 +99,36 @@ jobs:
           retention-days: 14
           # They are compressed already.
           compression-level: 0
+
+  # Readers see nothing of a draft. The owner reads and tries it, and publishes it by hand.
+  draft:
+    name: Draft release
+    needs: pack
+    if: inputs.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Put the installers and the extension in a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version package.json)
+          gh run download "$GITHUB_RUN_ID" --dir files
+          files=(files/*/*)
+          printf '%s\n' "${files[@]}"
+          if [ "${#files[@]}" -ne 6 ]; then echo '::error::Five installers and the extension were expected.'; exit 1; fi
+          is_draft=$(gh release list --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"v$version\") | .isDraft")
+          case "$is_draft" in
+            '') gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Living Chess Book $version" --notes-file "docs/releases/$version.md" "${files[@]}" ;;
+            # The owner may have changed its text, so only the files are replaced.
+            true) gh release edit "v$version" --target "$GITHUB_SHA" && gh release upload "v$version" --clobber "${files[@]}" ;;
+            *) echo "::error::v$version is published already. Set a new version in package.json."; exit 1 ;;
+          esac
+          held=$(gh release view "v$version" --json assets --jq '[.assets[] | select(.state == "uploaded")] | length')
+          if [ "$held" -ne 6 ]; then echo "::error::The draft holds $held files instead of 6. Run this job again."; exit 1; fi
