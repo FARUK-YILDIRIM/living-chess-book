@@ -269,12 +269,16 @@ describe('resolveProvider', () => {
 
 describe('bookTitle', () => {
   it('writes a file name as a title', () => {
-    expect(bookTitle('chess_fundamentals')).toBe('chess fundamentals');
-    expect(bookTitle('My Book')).toBe('My Book');
+    expect(bookTitle({ name: 'my_first_book' })).toBe('my first book');
+    expect(bookTitle({ name: 'My Book' })).toBe('My Book');
   });
 
   it('never leaves nothing', () => {
-    expect(bookTitle('___')).toBe('___');
+    expect(bookTitle({ name: '___' })).toBe('___');
+  });
+
+  it('keeps to the name the reader gave it', () => {
+    expect(bookTitle({ name: 'scan_0042', title: 'Endings' })).toBe('Endings');
   });
 });
 

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { moveLabel } from '../core/notebook';
-import { diagramSide, firstReviewFrom, legalAlternatives, moveNumber, reviewInOrder } from '../core/overlay';
+import { diagramSide, firstReviewFrom, legalAlternatives, reviewInOrder } from '../core/overlay';
 import type { BookOverlay, Color, MoveNode, ReviewItem } from '../core/types';
-import type { Calibration, PieceCluster } from '../vision/classifySquares';
+import { shownClusters, type Calibration, type PieceCluster } from '../vision/classifySquares';
 import { checkPlacement, labelsFromPlacement, placementFromLabels } from '../vision/placement';
 import type { MessageKey } from './i18n';
 import { useI18n } from './I18nContext';
@@ -29,46 +28,6 @@ const PIECE_NAMES: [string, MessageKey][] = [
   ['p', 'Black pawn'],
 ];
 
-export function MoveList(props: { line: MoveNode[]; currentId: string | null; choices: readonly MoveNode[]; onSelect: (id: string) => void }) {
-  const { line, currentId, choices, onSelect } = props;
-  const { t } = useI18n();
-  if (!line.length && choices.length < 2) return <p className="hint">{t('Click a move on the page to follow its line here.')}</p>;
-
-  return (
-    <>
-    {/* Moving forward follows the main line, so the others would otherwise be found only on the page. */}
-    {choices.length > 1 && (
-      <div className="move-choices">
-        <span>{t('The book looks at:')}</span>
-        {choices.map((move) => (
-          <button key={move.id} type="button" className={`san${move.confidence === 'low' ? ' doubtful' : ''}`} onClick={() => onSelect(move.id)}>
-            {moveLabel(move)}
-          </button>
-        ))}
-      </div>
-    )}
-    <ol className="moves">
-      {line.map((move, index) => {
-        const { number, movedWhite } = moveNumber(move);
-        return (
-          <li key={move.id}>
-            {movedWhite && <span className="number">{number}.</span>}
-            {!movedWhite && index === 0 && <span className="number">{number}...</span>}
-            <button
-              type="button"
-              className={`san${move.id === currentId ? ' current' : ''}${move.confidence === 'low' ? ' doubtful' : ''}`}
-              onClick={() => onSelect(move.id)}
-            >
-              {move.san}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-    </>
-  );
-}
-
 /** Asks about a doubtful move where the reader meets it, so that no list needs working through. */
 export function DoubtBar(props: { overlay: BookOverlay; move: MoveNode; onCorrect: (id: string, san: string) => void; onKeep: () => void }) {
   const { overlay, move, onCorrect, onKeep } = props;
@@ -84,6 +43,9 @@ export function DoubtBar(props: { overlay: BookOverlay; move: MoveNode; onCorrec
   );
 }
 
+/** What the reader made of a diagram: the pieces from White's side, whose move it is, and which side it is printed from. */
+type CorrectDiagram = (diagramId: string, placement: string, side: Color, isFromBlack: boolean) => void;
+
 interface ReviewProps {
   overlay: BookOverlay;
   /** The page being read when this opened, which is where checking starts. */
@@ -91,7 +53,7 @@ interface ReviewProps {
   onGoTo: (item: ReviewItem) => void;
   onDismiss: (id: string) => void;
   onCorrectMove: (moveId: string, san: string) => void;
-  onCorrectDiagram: (diagramId: string, placement: string, side: Color) => void;
+  onCorrectDiagram: CorrectDiagram;
   onReadWithAi: () => void;
 }
 
@@ -185,10 +147,12 @@ export function ReviewPanel({ overlay, startPage, onGoTo, onDismiss, onCorrectMo
 export function DiagramEditPanel(props: {
   overlay: BookOverlay;
   diagramId: string;
-  onCorrect: (id: string, placement: string, side: Color) => void;
+  /** Why the reader was brought here, if they did not ask to correct it. */
+  reason: string | null;
+  onCorrect: CorrectDiagram;
   onCancel: () => void;
 }) {
-  const { overlay, diagramId, onCorrect, onCancel } = props;
+  const { overlay, diagramId, reason, onCorrect, onCancel } = props;
   const { t } = useI18n();
   const diagram = overlay.diagrams.find((d) => d.id === diagramId);
   if (!diagram) return null;
@@ -196,6 +160,7 @@ export function DiagramEditPanel(props: {
     <div className="review-flow">
       <div className="review-card">
         <strong>{t('The diagram on page {page}', { page: diagram.page + 1 })}</strong>
+        {reason && <p className="fix-reason">{reason}</p>}
         <p className="hint">{t('Make this board match the diagram on the page: choose a piece, then click a square.')}</p>
         <DiagramFix key={diagramId} overlay={overlay} diagramId={diagramId} onCorrect={onCorrect} />
         <div className="review-actions">
@@ -241,6 +206,8 @@ const PIECE_CLASSES: Readonly<Record<string, string>> = {
 };
 const EMPTY_SQUARE = '.';
 const FILES = 'abcdefgh';
+const SQUARES_FROM_WHITE = Array.from({ length: 64 }, (_, i) => i);
+const SQUARES_FROM_BLACK = SQUARES_FROM_WHITE.map((i) => 63 - i);
 
 /** The board's own piece drawings need its `piece` tag, which React does not know. The classes come from the list above. */
 const pieceMarkup = (label: string) => ({ __html: PIECE_CLASSES[label] ? `<piece class="${PIECE_CLASSES[label]}"></piece>` : '' });
@@ -248,7 +215,7 @@ const pieceMarkup = (label: string) => ({ __html: PIECE_CLASSES[label] ? `<piece
 function DiagramFix(props: {
   overlay: BookOverlay;
   diagramId: string;
-  onCorrect: (id: string, placement: string, side: Color) => void;
+  onCorrect: CorrectDiagram;
 }) {
   const { overlay, diagramId, onCorrect } = props;
   const { t, tm } = useI18n();
@@ -258,6 +225,7 @@ function DiagramFix(props: {
   const [brush, setBrush] = useState('P');
   // The side the board shows, which for a diagram with no caption comes from its line. Saving keeps it.
   const [side, setSide] = useState<Color>(() => diagramSide(overlay, diagramId));
+  const [isFromBlack, setIsFromBlack] = useState(Boolean(diagram?.fromBlack));
   if (!diagram) return null;
 
   const placement = placementFromLabels(labels);
@@ -277,11 +245,13 @@ function DiagramFix(props: {
       className="diagram-fix"
       onSubmit={(event) => {
         event.preventDefault();
-        if (isValid) onCorrect(diagramId, shown, side);
+        if (isValid) onCorrect(diagramId, shown, side, isFromBlack);
       }}
     >
       <div className="edit-board cg-wrap">
-        {labels.map((label, square) => {
+        {/* The way the page has it, so that the two can be compared square by square. */}
+        {(isFromBlack ? SQUARES_FROM_BLACK : SQUARES_FROM_WHITE).map((square) => {
+          const label = labels[square]!;
           const file = square % 8;
           const rank = Math.floor(square / 8);
           const where = `${FILES[file]}${8 - rank}`;
@@ -312,6 +282,19 @@ function DiagramFix(props: {
         <select aria-label={t('Side to move')} value={side} onChange={(event) => setSide(event.target.value as Color)}>
           <option value="w">{t('White to move')}</option>
           <option value="b">{t('Black to move')}</option>
+        </select>
+        <select
+          aria-label={t('Which side is at the bottom')}
+          value={isFromBlack ? 'b' : 'w'}
+          onChange={(event) => {
+            // The drawing stays as it is, and only what its squares are called changes.
+            setTyped(null);
+            setLabels(labels.slice().reverse());
+            setIsFromBlack(event.target.value === 'b');
+          }}
+        >
+          <option value="w">{t('White at the bottom')}</option>
+          <option value="b">{t('Black at the bottom')}</option>
         </select>
         <button type="submit" className="coach-primary" disabled={!isValid}>
           {t('Save')}
@@ -374,7 +357,7 @@ export function PiecesPanel(props: {
     <div className="pieces">
       <p className="hint">{t('The pieces as printed in this book. If a name is wrong, correct it and apply.')}</p>
       <ul>
-        {calibration.clusters.map((cluster) => (
+        {shownClusters(calibration).map((cluster) => (
           <li key={cluster.id}>
             <ClusterImage cluster={cluster} />
             <select

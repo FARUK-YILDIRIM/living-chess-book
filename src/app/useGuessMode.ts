@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addToScore, bookMovesFrom, judgeGuess, movesAhead, NO_SCORE, type BookPlace, type GuessScore, type MoveJudgement } from '../core/guess';
+import { addToScore, movesToFind, judgeGuess, movesAhead, NO_SCORE, type BookPlace, type GuessScore, type MoveJudgement } from '../core/guess';
 import type { BookOverlay, Box, Color, MoveNode } from '../core/types';
+import type { Promotion } from './Board';
 
 /** Long enough to see the reply arrive, and short enough not to wait for it. */
 const REPLY_DELAY_MS = 600;
@@ -29,13 +30,15 @@ interface Options {
   onMissed: () => Promise<boolean>;
   /** The reader found the first move from this diagram. */
   onSolved: (diagramId: string) => void;
+  /** The reader has come to the end of one move, by finding it or by having it shown. */
+  onAnswered: (wasFirstTry: boolean) => void;
 }
 
 /**
  * The reader plays the book's moves themselves, with those still to come covered on the page.
  * They choose a side by starting on its turn, and the other side's moves are played for them.
  */
-export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMove, resetBoard, leaveExploring, judgeMove, onMissed, onSolved }: Options) {
+export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMove, resetBoard, leaveExploring, judgeMove, onMissed, onSolved, onAnswered }: Options) {
   const [isOn, setIsOn] = useState(false);
   const [side, setSide] = useState<Color>('w');
   const [feedback, setFeedback] = useState<GuessFeedback>('ask');
@@ -53,7 +56,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
   /** A place this mode itself moved to, which unlike a reader's click is not a fresh start. */
   const ownPlace = useRef<string | null>(null);
 
-  const expected = useMemo(() => (isOn && overlay ? bookMovesFrom(overlay, place) : []), [isOn, overlay, place]);
+  const expected = useMemo(() => (isOn && overlay ? movesToFind(overlay, place) : []), [isOn, overlay, place]);
   const hidden = useMemo(() => (isOn && overlay ? movesAhead(overlay, place) : NOTHING_HIDDEN), [isOn, overlay, place]);
 
   /** What to keep covered: everything after the place the reader has reached. */
@@ -90,7 +93,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
     tries.current = 0;
     unjudged.current = 0;
     setSide(turnOf(bookFen ?? fen));
-    setFeedback(overlay && bookMovesFrom(overlay, place).length ? 'ask' : 'no-line');
+    setFeedback(overlay && movesToFind(overlay, place).length ? 'ask' : 'no-line');
     // Only a change of place starts again.
   }, [placeKey, isOn]);
 
@@ -107,7 +110,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
     (played: MoveNode, nextFeedback: GuessFeedback, reader: Color) => {
       if (!overlay) return;
       tries.current = 0;
-      const next = bookMovesFrom(overlay, { moveId: played.id, diagramId: played.diagramId });
+      const next = movesToFind(overlay, { moveId: played.id, diagramId: played.diagramId });
       if (!next.length) {
         setFeedback('end');
         return;
@@ -118,7 +121,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
         reply.current = null;
         const answer = next[0]!;
         go(answer);
-        if (!bookMovesFrom(overlay, { moveId: answer.id, diagramId: answer.diagramId }).length) setFeedback('end');
+        if (!movesToFind(overlay, { moveId: answer.id, diagramId: answer.diagramId }).length) setFeedback('end');
       }, REPLY_DELAY_MS);
     },
     [go, overlay],
@@ -137,7 +140,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
     tries.current = 0;
     unjudged.current = 0;
     ownPlace.current = placeKey;
-    setFeedback(bookMovesFrom(overlay, place).length ? 'ask' : 'no-line');
+    setFeedback(movesToFind(overlay, place).length ? 'ask' : 'no-line');
   }, [isOn, overlay, fen, bookFen, place, placeKey, leaveExploring, clearJudgement]);
 
   const stop = useCallback(() => {
@@ -148,7 +151,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
   }, [cancelReply, clearJudgement]);
 
   const tryMove = useCallback(
-    (from: string, to: string) => {
+    (from: string, to: string, promotion: Promotion = 'q') => {
       // The other side's reply is on its way, so this move is out of turn.
       if (reply.current || !expected.length) {
         resetBoard();
@@ -167,7 +170,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
       let san: string;
       let uci: string;
       try {
-        const played = new Chess(fen).move({ from, to, promotion: 'q' });
+        const played = new Chess(fen).move({ from, to, promotion });
         san = played.san;
         uci = `${played.from}${played.to}${played.promotion ?? ''}`;
       } catch {
@@ -180,6 +183,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
       if (verdict.kind === 'right') {
         const wasFirstTry = tries.current - unjudged.current === 0;
         setScore((current) => addToScore(current, wasFirstTry));
+        onAnswered(wasFirstTry);
         if (!place.moveId && place.diagramId) onSolved(place.diagramId);
         if (!wasFirstTry) void onMissed().then(setWasAddedToPractice);
         unjudged.current = 0;
@@ -204,7 +208,7 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
         unjudged.current = 0;
       });
     },
-    [fen, side, expected, isExploring, place, go, carryOn, resetBoard, clearJudgement, judgeMove, onMissed, onSolved],
+    [fen, side, expected, isExploring, place, go, carryOn, resetBoard, clearJudgement, judgeMove, onMissed, onSolved, onAnswered],
   );
 
   const show = useCallback(() => {
@@ -212,10 +216,11 @@ export function useGuessMode({ overlay, fen, bookFen, isExploring, place, goToMo
     if (!move || reply.current) return;
     clearJudgement();
     setScore((current) => addToScore(current, false));
+    onAnswered(false);
     void onMissed().then(setWasAddedToPractice);
     go(move);
     carryOn(move, 'shown', side);
-  }, [expected, go, carryOn, side, clearJudgement, onMissed]);
+  }, [expected, go, carryOn, side, clearJudgement, onMissed, onAnswered]);
 
   return {
     isOn,

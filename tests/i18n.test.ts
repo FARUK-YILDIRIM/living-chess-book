@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isKnownMessage, pickLanguage, translate, translateMessage } from '../src/app/i18n';
+import { ENGLISH_FOR_ONE, isKnownMessage, pickLanguage, translate, translateMessage } from '../src/app/i18n';
 
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 
@@ -12,6 +12,31 @@ describe('translate', () => {
 
   it('gives English as written', () => {
     expect(translate('en', 'Preparing the book: {percent}%', { percent: 42 })).toBe('Preparing the book: 42%');
+  });
+
+  it('speaks of one thing as one in English', () => {
+    expect(translate('en', '{count} books', { count: 1 })).toBe('1 book');
+    expect(translate('en', '{count} books', { count: 2 })).toBe('2 books');
+    expect(translate('en', '{count} books', { count: 21 })).toBe('21 books');
+    expect(translate('en', 'Ready: {moves} moves found. Click a colored move.', { moves: '1' })).toBe('Ready: 1 move found. Click a colored move.');
+    expect(translate('en', '{day}: {count} exercises', { day: '1', count: 3 })).toBe('1: 3 exercises');
+    expect(translate('tr', '{count} books', { count: 1 })).toBe('1 kitap');
+  });
+
+  it('looks at each number in a text by itself', () => {
+    const added = '{added} entries were added to your notebook, and {already} were already in it.';
+    expect(translate('en', added, { added: 1, already: 0 })).toBe('1 entry was added to your notebook, and 0 were already in it.');
+    expect(translate('en', added, { added: 3, already: 1 })).toBe('3 entries were added to your notebook, and 1 was already in it.');
+    expect(translate('en', '{jobs} stretches of text, about {images} images', { jobs: 1, images: 1 })).toBe('1 stretch of text, about 1 image');
+  });
+
+  it('knows what to change in every text it has for one thing', () => {
+    for (const [key, changes] of Object.entries(ENGLISH_FOR_ONE)) {
+      for (const [name, [many]] of Object.entries(changes)) {
+        expect(key, name).toContain(`{${name}}`);
+        expect(key.split(many), many).toHaveLength(2);
+      }
+    }
   });
 
   it('leaves a placeholder alone when its value is missing', () => {

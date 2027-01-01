@@ -20,7 +20,7 @@ if (!pdfPath) throw new Error('Usage: npm run eval:local -- <book.pdf> [truth.js
 
 const create: CreateCanvas = (width, height) => createCanvas(width, height) as never;
 const started = Date.now();
-const document = await getDocument({ data: new Uint8Array(fs.readFileSync(pdfPath)), verbosity: 0 }).promise;
+const document = await getDocument({ data: new Uint8Array(fs.readFileSync(pdfPath)), verbosity: 0, fontExtraProperties: true }).promise;
 
 const pageWords: Word[][] = [];
 const boards: FoundBoard[] = [];

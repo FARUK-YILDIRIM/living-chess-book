@@ -1,4 +1,6 @@
 import type { ChapterProgress, MoveJudgement } from '../core/guess';
+import { GRADES, type Grade } from '../core/repetition';
+import type { MessageKey } from './i18n';
 import { useI18n } from './I18nContext';
 import type { GuessMode } from './useGuessMode';
 import type { ReviewMode } from './useReviewMode';
@@ -69,10 +71,22 @@ export function GuessBar({ guess, onNextDiagram }: { guess: GuessMode; onNextDia
   );
 }
 
+const GRADE_NAMES: Readonly<Record<Grade, MessageKey>> = { again: 'I did not know it', hard: 'With effort', good: 'I knew it', easy: 'Easily' };
+const DAY_MS = 86_400_000;
+
+/** How long until a position comes back, in the largest unit that says it plainly. */
+function WaitText({ wait }: { wait: number }) {
+  const { t } = useI18n();
+  const days = Math.round(wait / DAY_MS);
+  if (days < 1) return <>{t('{count} min', { count: Math.round(wait / 60_000) })}</>;
+  if (days >= 365) return <>{t('1 year')}</>;
+  return <>{days < 60 ? t('{count} d', { count: days }) : t('{count} mo', { count: Math.round(days / 30) })}</>;
+}
+
 /** Practice with the positions that are due. */
 export function ReviewBar({ review }: { review: ReviewMode }) {
   const { t } = useI18n();
-  const { feedback, index, total, known, isFinished, hasBookMove, failed, current, judgement, isDoubtful } = review;
+  const { feedback, index, total, known, isFinished, hasBookMove, failed, current, judgement, isDoubtful, waits, suggested, canGrade } = review;
 
   if (isFinished) {
     return (
@@ -89,9 +103,8 @@ export function ReviewBar({ review }: { review: ReviewMode }) {
 
   const isAnswered = feedback === 'answered';
   const hasNote = Boolean(current?.text);
-  const canGrade = isAnswered || (!hasBookMove && !hasNote);
   const message = isAnswered
-    ? t('Did you know it?')
+    ? t('How well did you know it?')
     : feedback === 'wrong'
       ? t('The book plays something else here. Try again, or show its move.')
       : feedback === 'side-line'
@@ -115,15 +128,17 @@ export function ReviewBar({ review }: { review: ReviewMode }) {
             {hasBookMove ? t('Show the move') : t('Show my note')}
           </button>
         )}
-        {canGrade && (
-          <>
-            <button type="button" onClick={() => void review.grade(false)}>
-              {t('I did not know it')}
-            </button>
-            <button type="button" className="composer-save" onClick={() => void review.grade(true)}>
-              {t('I knew it')}
-            </button>
-          </>
+        {canGrade && waits && (
+          <div className="grades">
+            {GRADES.map((grade, i) => (
+              <button key={grade} type="button" className={grade === suggested ? 'composer-save' : ''} title={`${t('When it comes back')} (${i + 1})`} onClick={() => void review.grade(grade)}>
+                {t(GRADE_NAMES[grade])}
+                <small>
+                  <WaitText wait={waits[grade]} />
+                </small>
+              </button>
+            ))}
+          </div>
         )}
       </div>
     </div>
@@ -183,32 +198,22 @@ export function NextStep(props: {
   const progress = t('{solved} of {total} diagrams solved', { solved, total });
   return (
     <section className="next-step" aria-label={t('Next step')}>
-      <div className="next-step-head">
-        <strong>{t('Next step')}</strong>
+      <progress value={solved} max={Math.max(total, 1)} aria-label={progress} />
+      <p title={next?.chapter ?? undefined}>
+        {next ? (next.isHere ? t('This diagram is not solved yet') : t('Next: the diagram on page {page}', { page: next.page + 1 })) : t('You have solved every diagram in this book.')}{' '}
         <span title={progress}>
           {solved}/{total}
         </span>
-      </div>
-      <progress value={solved} max={Math.max(total, 1)} aria-label={progress} />
-      {next ? (
-        <>
-          <p>
-            {next.isHere ? t('This diagram is not solved yet. Find the moves the book plays from it.') : t('The diagram on page {page}', { page: next.page + 1 })}
-            {next.chapter && !next.isHere && <span className="next-step-chapter">{next.chapter}</span>}
-          </p>
-          <div className="next-step-actions">
-            {!next.isHere && (
-              <button type="button" className="quiet" onClick={onShow}>
-                {t('Show it')}
-              </button>
-            )}
-            <button type="button" className="coach-primary" onClick={onSolve}>
-              {t('Solve')}
-            </button>
-          </div>
-        </>
-      ) : (
-        <p>{t('You have solved every diagram in this book.')}</p>
+      </p>
+      {next && !next.isHere && (
+        <button type="button" className="quiet" onClick={onShow}>
+          {t('Show it')}
+        </button>
+      )}
+      {next && (
+        <button type="button" className="coach-primary" onClick={onSolve}>
+          {t('Solve')}
+        </button>
       )}
     </section>
   );

@@ -233,7 +233,7 @@ try {
   step('the library opens');
 
   await press(page, 'Try the sample book');
-  await see(page, 'Next step');
+  await see(page, 'Next: the diagram on page');
   const marks = await until('the moves on the page', () => page.run(`document.querySelectorAll('.page [class*="move"], .page button').length`));
   step(`the sample book is read, with ${marks} marks on its page`);
 

@@ -1,4 +1,5 @@
 import { emptyNotebook, entriesToKeep, notebookFromStorage, type Notebook } from '../core/notebook';
+import { coverPositionOf, titleFromFile } from '../core/library';
 import type { BookOverlay } from '../core/types';
 import type { BookPlace } from '../core/overlay';
 import { CUSTOM } from '../llm/settings';
@@ -24,9 +25,15 @@ const SEALING_KEY = 'sealingKey';
 export interface LibraryBook {
   hash: string;
   name: string;
+  /** What the reader calls it, if not by the name of its file. */
+  title?: string;
   pageCount: number;
-  /** A small picture of the first page, as a data URL. */
+  /** A small picture of its first page, or of the next one with a picture on it, as a data URL. */
   cover: string | null;
+  /** That page has only words on it, so the library draws a cover instead. Missing for a cover from an earlier version. */
+  isCoverPlain?: boolean;
+  /** The position on a cover that is drawn. */
+  coverPosition?: string;
   addedAt: number;
   openedAt: number;
   lastPage: number;
@@ -127,16 +134,17 @@ export function saveOverlay(overlay: BookOverlay): Promise<void> {
     const request = books.get(overlay.bookHash);
     request.onsuccess = () => {
       const book = request.result as LibraryBook | undefined;
-      if (book) books.put({ ...book, moves: overlay.moves.length, toCheck: overlay.review.length }, book.hash);
+      const coverPosition = coverPositionOf(overlay);
+      if (book) books.put({ ...book, moves: overlay.moves.length, toCheck: overlay.review.length, ...(coverPosition ? { coverPosition } : {}) }, book.hash);
       finish();
     };
   });
 }
 
-/** A file name, as a reader would write the title. The stored name stays as it was. */
-export const bookTitle = (name: string) => name.replace(/[_]+/g, ' ').trim() || name;
+/** What to call a book: by the reader's own name for it, or by its file's. The stored name stays as it was. */
+export const bookTitle = ({ name, title }: { name: string; title?: string | undefined }) => title ?? titleFromFile(name);
 
-export type NewBook = Pick<LibraryBook, 'hash' | 'name' | 'pageCount' | 'cover'>;
+export type NewBook = Pick<LibraryBook, 'hash' | 'name' | 'pageCount' | 'cover' | 'isCoverPlain'>;
 
 /** Adds a book and its private copy together, picking up an analysis from before the library. */
 export async function addBook(book: NewBook, bytes: Uint8Array, now = Date.now()): Promise<void> {
@@ -145,8 +153,10 @@ export async function addBook(book: NewBook, bytes: Uint8Array, now = Date.now()
     const request = transaction.objectStore(OVERLAYS).get(book.hash);
     request.onsuccess = () => {
       const overlay = request.result as BookOverlay | undefined;
+      const coverPosition = overlay ? coverPositionOf(overlay) : null;
       const entry: LibraryBook = {
         ...book,
+        ...(coverPosition ? { coverPosition } : {}),
         addedAt: now,
         openedAt: now,
         lastPage: 0,
@@ -194,6 +204,27 @@ function changeBook(hash: string, change: (book: LibraryBook) => LibraryBook): P
 /** Notes that a book was opened, and returns the page to go back to. Null if it is not in the library. */
 export async function openedBook(hash: string, now = Date.now()): Promise<number | null> {
   return (await changeBook(hash, (book) => ({ ...book, openedAt: now })))?.lastPage ?? null;
+}
+
+/** What a book in the library is called, or null for one that is not in it. */
+export async function storedTitle(hash: string): Promise<string | null> {
+  const book = await readOne<LibraryBook>(BOOKS, hash);
+  return book ? bookTitle(book) : null;
+}
+
+/** Gives a book another name. With none, it goes by its file's name again. */
+export async function renameBook(hash: string, title: string): Promise<void> {
+  const wanted = title.replace(/\s+/g, ' ').trim();
+  await changeBook(hash, ({ title: _, ...book }) => (wanted && wanted !== titleFromFile(book.name) ? { ...book, title: wanted } : book));
+}
+
+/** Brings the cover of a book that was added by an earlier version up to date. */
+export async function refreshCover(hash: string, draw: () => Promise<Pick<LibraryBook, 'cover' | 'isCoverPlain'>>): Promise<void> {
+  const [book, overlay] = [await readOne<LibraryBook>(BOOKS, hash), await loadOverlay(hash)];
+  if (!book || book.isCoverPlain !== undefined) return;
+  const drawn = await draw();
+  const coverPosition = overlay ? coverPositionOf(overlay) : null;
+  await changeBook(hash, (current) => ({ ...current, ...drawn, cover: drawn.cover ?? current.cover, ...(coverPosition ? { coverPosition } : {}) }));
 }
 
 export async function canRetryAnalysis(hash: string): Promise<boolean> {

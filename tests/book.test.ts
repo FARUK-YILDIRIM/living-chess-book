@@ -91,10 +91,10 @@ describe('a diagram that cannot be real', () => {
     expect(moves[0]!.diagramId).toBeNull();
   });
 
-  it('flags such a line, since no diagram confirms where it starts', () => {
+  it('trusts such a game, since eight moves in a row do not fit the first position by chance', () => {
     const { moves, review } = analyzeWords({ pages: [place('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6')], diagrams: [impossible] });
-    expect(moves.every((m) => m.confidence === 'low')).toBe(true);
-    expect(review.some((r) => r.reason === 'low-confidence-move')).toBe(true);
+    expect(moves.every((m) => m.confidence === 'high')).toBe(true);
+    expect(review.map((r) => r.reason)).toEqual(['invalid-diagram']);
   });
 
   it.each(['1.Nf3 Nf6', '1.a4 a5 2.b4 axb4', '1.g4 g5 2.h4 gxh4 3.g5 h3'])('does not accept a short line like %s', (text) => {

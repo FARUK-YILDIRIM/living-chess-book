@@ -48,3 +48,8 @@ the notebook. Settings and fixing the reading moved to the menu.
 - The coach's window covers part of the page while open. Its title bar moves it anywhere in the reader,
   and it stays there. A double click puts it back. The mouse is the only way to move it.
 - In a narrow window the notebook and the coach's window can cover the whole page.
+
+## Later (2026-12-31)
+
+[ADR-0034](0034-a-desk-to-study-at.md) lets the board be closed as well, and puts the reader's notes and own lines
+among the moves under it. Without the board, the notebook has a column of its own from 761 pixels.

@@ -52,7 +52,7 @@ Paste this, with the version filled in:
 ```text
 BUILD
 The source is the GitHub repository at tag v<version>: https://github.com/FARUK-YILDIRIM/living-chess-book/tree/v<version>
-Built on macOS with Node.js 22.18.0 and npm 10.9.3. Linux and Node 24 were not tried.
+Built on macOS with Node.js 22.18.0 and npm 10.9.3. The project's checks on GitHub build it on Linux with Node.js 24.
   npm ci
   npm run build:extension
 The add-on is the folder dist-extension-firefox/, which the build also packs into release/living-chess-book-firefox-<version>.zip. The build checks that the folder holds only the files it expects.
@@ -67,6 +67,7 @@ The toolbar button opens the app in a tab. No account, sign-in or payment is nee
 
 DATA
 Nothing is sent anywhere unless the reader sets up an AI provider in Settings, with their own API key. Then the app asks its own consent before AI reading or the coach sends anything, and Firefox's data collection prompt opens from the same click. A declined prompt leaves the app's consent ungiven. The grant is checked again before each request to the provider, so taking it back in Firefox stops a run.
+"Open in Lichess" is a link: when the reader clicks it, Firefox opens lichess.org in a tab, with the position in the address. The add-on sends nothing there itself.
 ```
 
 Review can take some days. The add-on is listed at <https://addons.mozilla.org/firefox/addon/living-chess-book/>.

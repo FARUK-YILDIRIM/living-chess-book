@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { addEntry, editEntry, removeEntry, restoreEntry, type Anchor, type EntryKind, type Notebook, type NotebookEntry } from '../core/notebook';
-import { findSavedPosition } from '../core/notebook';
+import { addEntry, editEntry, findSavedPosition, keepOwnLine, markEntry, MARKS, removeEntry, restoreEntry, type Anchor, type EntryKind, type Mark, type Notebook, type NotebookEntry } from '../core/notebook';
+import type { NotebookFilter } from '../core/notebookView';
 import { firstReview, soonReview, type ReviewState } from '../core/repetition';
 import type { Box } from '../core/types';
 import { isKnownMessage, type MessageKey } from './i18n';
@@ -8,20 +8,25 @@ import { readSetting, removeSetting, writeSetting } from './I18nContext';
 import { changeNotebook, loadNotebook } from './store';
 import { mergeNotebook, type ImportedNotebook } from '../core/sharing';
 
-export type NotebookFilter = 'all' | 'page' | 'positions';
-
 // Kept from the working name, so that windows of builds before and after the rename keep in step.
 const CHANNEL = 'chess-coach.notebook';
 const NOT_SAVED: MessageKey = 'What you wrote could not be saved, so it is still here.';
 const NOT_CHANGED: MessageKey = 'This change could not be saved.';
 
 const draftKey = (hash: string) => `chess-coach.note-draft.${hash}`;
+const draftMarkKey = (hash: string) => `chess-coach.note-draft-mark.${hash}`;
 const editKey = (hash: string) => `chess-coach.note-edit.${hash}`;
 
 /** Called when a book is removed, so that nothing of it stays behind. */
 export function forgetDraft(hash: string): void {
   removeSetting(draftKey(hash));
+  removeSetting(draftMarkKey(hash));
   removeSetting(editKey(hash));
+}
+
+function readDraftMark(hash: string): Mark | null {
+  const stored = readSetting(draftMarkKey(hash));
+  return MARKS.find((mark) => mark === stored) ?? null;
 }
 
 /** Asks the panel to bring an entry into view. A new object each time, so that repeats count. */
@@ -40,12 +45,13 @@ export interface PendingSelection {
 export interface EditInProgress {
   entryId: string;
   text: string;
+  mark: Mark | null;
 }
 
 function readEdit(hash: string): EditInProgress | null {
   try {
     const stored = JSON.parse(readSetting(editKey(hash)) ?? 'null') as Partial<EditInProgress> | null;
-    return typeof stored?.entryId === 'string' && typeof stored.text === 'string' ? { entryId: stored.entryId, text: stored.text } : null;
+    return typeof stored?.entryId === 'string' && typeof stored.text === 'string' ? { entryId: stored.entryId, text: stored.text, mark: stored.mark ?? null } : null;
   } catch {
     return null;
   }
@@ -65,6 +71,7 @@ export function useNotebook(bookHash: string | null) {
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [removed, setRemoved] = useState<NotebookEntry | null>(null);
   const [draft, setDraftState] = useState('');
+  const [draftMark, setDraftMarkState] = useState<Mark | null>(null);
   const [editing, setEditingState] = useState<EditInProgress | null>(null);
   const [filter, setFilter] = useState<NotebookFilter>('all');
   const [reveal, setReveal] = useState<Reveal | null>(null);
@@ -74,6 +81,8 @@ export function useNotebook(bookHash: string | null) {
   currentHash.current = bookHash;
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
+  const latestMark = useRef(draftMark);
+  latestMark.current = draftMark;
   const latestEditing = useRef(editing);
   latestEditing.current = editing;
   const latestSelection = useRef(pendingSelection);
@@ -88,6 +97,7 @@ export function useNotebook(bookHash: string | null) {
     setReveal(null);
     setFilter('all');
     setPendingSelection(null);
+    setDraftMarkState(bookHash ? readDraftMark(bookHash) : null);
     setDraftState(bookHash ? (readSetting(draftKey(bookHash)) ?? '') : '');
     setEditingState(bookHash ? readEdit(bookHash) : null);
     if (!bookHash) return;
@@ -151,6 +161,16 @@ export function useNotebook(bookHash: string | null) {
     [bookHash],
   );
 
+  const setDraftMark = useCallback(
+    (mark: Mark | null) => {
+      setDraftMarkState(mark);
+      if (!bookHash) return;
+      if (mark) writeSetting(draftMarkKey(bookHash), mark);
+      else removeSetting(draftMarkKey(bookHash));
+    },
+    [bookHash],
+  );
+
   const setEditing = useCallback(
     (next: EditInProgress | null) => {
       setEditingState(next);
@@ -173,21 +193,43 @@ export function useNotebook(bookHash: string | null) {
   );
 
   const addNote = useCallback(
-    async (anchor: Anchor) => {
+    async (anchor: Anchor): Promise<boolean> => {
       const written = latestDraft.current;
       const text = written.trim();
-      // Anything typed while this was saving is new, and stays.
+      const mark = latestMark.current;
+      // A mark says enough by itself, as one in a margin does.
       // Pressing Enter twice must not write the note twice.
-      if (!text || isAdding.current) return;
+      if ((!text && !mark) || isAdding.current) return false;
       isAdding.current = true;
       const selection = latestSelection.current;
-      const isSaved = await add('note', text, anchor, selection ? { highlight: selection.boxes } : {});
+      const isSaved = await add('note', text, anchor, { ...(selection ? { highlight: selection.boxes } : {}), ...(mark ? { mark } : {}) });
       isAdding.current = false;
-      if (!isSaved || !isStillOpen()) return;
+      if (!isSaved || !isStillOpen()) return false;
       if (latestSelection.current === selection) setPendingSelection(null);
-      if (latestDraft.current === written) setDraft('');
+      if (latestMark.current === mark) setDraftMark(null);
+      // Anything typed while this was saving is new, and stays.
+      if (latestDraft.current !== written) return false;
+      setDraft('');
+      return true;
     },
-    [add, isStillOpen, setDraft],
+    [add, isStillOpen, setDraft, setDraftMark],
+  );
+
+  /** Keeps a line of the reader's own as they tried it, with no words. */
+  const keepLine = useCallback(
+    async (anchor: Anchor): Promise<boolean> => {
+      const now = Date.now();
+      const entry: NotebookEntry = { id: crypto.randomUUID(), kind: 'note', text: '', createdAt: now, updatedAt: now, anchor };
+      let keptId = entry.id;
+      const isSaved = await change((current) => {
+        const kept = keepOwnLine(current, entry);
+        keptId = kept.id;
+        return kept.notebook;
+      }, NOT_CHANGED);
+      if (isSaved && isStillOpen()) setReveal({ entryId: keptId });
+      return isSaved;
+    },
+    [change, isStillOpen],
   );
 
   const savePosition = useCallback(
@@ -220,7 +262,7 @@ export function useNotebook(bookHash: string | null) {
       const now = Date.now();
       return change((current) => {
         const known = findSavedPosition(current.entries, fen);
-        if (known) return { ...current, entries: current.entries.map((e) => (e.id === known.id ? { ...e, review: soonReview(now) } : e)) };
+        if (known) return { ...current, entries: current.entries.map((e) => (e.id === known.id ? { ...e, review: soonReview(now, e.review) } : e)) };
         return addEntry(current, { id: crypto.randomUUID(), kind: 'position', text: '', createdAt: now, updatedAt: now, anchor, review: soonReview(now), wasMissed: true });
       }, NOT_CHANGED);
     },
@@ -259,7 +301,7 @@ export function useNotebook(bookHash: string | null) {
       // One at a time, and what is open is not thrown away for the next one.
       const open = latestEditing.current;
       if (open && open.entryId !== entry.id) setReveal({ entryId: open.entryId });
-      else if (!open) setEditing({ entryId: entry.id, text: entry.text });
+      else if (!open) setEditing({ entryId: entry.id, text: entry.text, mark: entry.mark ?? null });
     },
     [setEditing],
   );
@@ -272,6 +314,14 @@ export function useNotebook(bookHash: string | null) {
     [setEditing],
   );
 
+  const setEditMark = useCallback(
+    (mark: Mark | null) => {
+      const open = latestEditing.current;
+      if (open) setEditing({ ...open, mark });
+    },
+    [setEditing],
+  );
+
   const cancelEdit = useCallback(() => setEditing(null), [setEditing]);
 
   const saveEdit = useCallback(async () => {
@@ -279,8 +329,10 @@ export function useNotebook(bookHash: string | null) {
     if (!open) return;
     let wasFound = false;
     const isSaved = await change((current) => {
-      wasFound = current.entries.some((e) => e.id === open.entryId);
-      return editEntry(current, open.entryId, open.text.trim(), Date.now());
+      const entry = current.entries.find((e) => e.id === open.entryId);
+      wasFound = entry !== undefined;
+      const edited = editEntry(current, open.entryId, open.text.trim(), Date.now());
+      return (entry?.mark ?? null) === open.mark ? edited : markEntry(edited, open.entryId, open.mark, Date.now());
     }, NOT_SAVED);
     // A note that has gone is dealt with below, and anything typed while saving is new, and stays.
     if (isSaved && wasFound && isStillOpen() && latestEditing.current?.text === open.text) setEditing(null);
@@ -309,16 +361,19 @@ export function useNotebook(bookHash: string | null) {
   useEffect(() => {
     if (!orphanedEdit) return;
     setDraft([latestDraft.current, orphanedEdit.text.trim()].filter(Boolean).join('\n'));
+    if (orphanedEdit.mark) setDraftMark(orphanedEdit.mark);
     setEditing(null);
-    setProblem('That note was deleted in another window, so what you wrote is now in the box below.');
-  }, [orphanedEdit, setDraft, setEditing]);
+    setProblem('That note was deleted in another window, so what you wrote is now in the box for a new one.');
+  }, [orphanedEdit, setDraft, setDraftMark, setEditing]);
 
   return {
     entries,
+    isLoaded: notebook !== null,
     solved: notebook?.solved,
     problem,
     removed,
     draft,
+    draftMark,
     pendingSelection,
     composerFocus,
     editing,
@@ -326,11 +381,13 @@ export function useNotebook(bookHash: string | null) {
     reveal,
     setFilter,
     setDraft,
+    setDraftMark,
     setPendingSelection,
     focusComposer: useCallback(() => setComposerFocus((count) => count + 1), []),
     /** The panel can open later, and must not take the keyboard then for a request long past. */
     clearComposerFocus: useCallback(() => setComposerFocus(0), []),
     addNote,
+    keepLine,
     savePosition,
     addAnswer,
     addMissed,
@@ -339,6 +396,7 @@ export function useNotebook(bookHash: string | null) {
     importEntries,
     startEdit,
     setEditText,
+    setEditMark,
     cancelEdit,
     saveEdit,
     remove,

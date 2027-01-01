@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeWords } from '../src/core/book';
-import { correctMove, overlayFromJson, overlayToJson } from '../src/core/overlay';
+import { correctMove, moveNumber, overlayFromJson, overlayToJson, play, startFenOf } from '../src/core/overlay';
 import {
   alignToTokens,
   applyRepair,
@@ -11,6 +11,7 @@ import {
   type RepairJob,
 } from '../src/core/repair';
 import type { BookOverlay, Diagram, Word } from '../src/core/types';
+import { bookOf as gameBook, played, printedAfter } from './helpers/game';
 
 const PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 
@@ -136,11 +137,10 @@ describe('findRepairJobs', () => {
   });
 
   it('leaves out a stretch over too many pages, and counts it', () => {
-    const pages: Word[][] = [0, 1, 2, 3].map((page) =>
-      wordsOf(['1.e4', 'e5', '2.Nf3']).map((word) => ({ ...word, page })),
-    );
+    const game = [['1.e4', 'e5', '2.Nf3'], ['Nc6', '3.Bb5', 'a6'], ['4.Ba4', 'Nf6', '5.O-O'], ['Be7', '6.Re1', 'b5']];
+    const pages: Word[][] = game.map((texts, page) => wordsOf(texts).map((word) => ({ ...word, page })));
     const { moves, review } = analyzeWords({ pages, diagrams: [] });
-    const overlay: BookOverlay = { schemaVersion: 1, bookHash: 't', pageCount: 4, diagrams: [], moves, review };
+    const overlay: BookOverlay = { schemaVersion: 1, bookHash: 'test', pageCount: 4, diagrams: [], moves, review };
     expect(findRepairJobs(overlay, pages, 'all')).toMatchObject({ jobs: [], tooLong: 1 });
   });
 });
@@ -355,5 +355,66 @@ describe('applyRepair', () => {
     const job = onlyJob(overlay, pages);
     const { overlay: repaired } = applyRepair(overlay, job, checkReply(job, [{ firstMoveNumber: 1, moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'] }]));
     expect(overlayFromJson(overlayToJson(repaired)).moves.at(-1)!.source).toBe('llm');
+  });
+});
+
+describe('a book with several games', () => {
+  /** Words in lines under each other, with a diagram between two of the lines. */
+  function twoGames() {
+    const lineOf = (text: string, y: number) => text.split(' ').map((word, i): Word => ({ text: word, page: 0, ink: 0.3, box: { x0: 20 + i * 40, y0: y, x1: 55 + i * 40, y1: y + 12 } }));
+    const pages = [[...lineOf('1.e4 e5 2.Nf3 Nc6 3.Bb5', 20), ...lineOf('3...a6 4.Ba4 Nf6 5.O-O Be7', 260), ...lineOf('1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Be7', 300)]];
+    const printed: Diagram = { id: 'd', page: 0, box: { x0: 40, y0: 50, x1: 240, y1: 250 }, placement: 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R', sideToMove: null, label: null, issues: [], confidence: 1 };
+    const { moves, review, diagrams } = analyzeWords({ pages, diagrams: [printed] });
+    return { pages, overlay: { schemaVersion: 1, bookHash: 'test', pageCount: 1, diagrams, moves, review } as BookOverlay };
+  }
+
+  it('has each line read from where it starts', () => {
+    const { overlay, pages } = twoGames();
+    const { jobs } = findRepairJobs(overlay, pages, 'all');
+    expect(jobs.map((job) => job.startFens.map((fen) => fen.split(' ').slice(0, 2).join(' ')))).toEqual([
+      [`${PLACEMENT} w`],
+      ['r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b'],
+      [`${PLACEMENT} w`],
+    ]);
+    // Nothing of the next game is in the picture of the end of this one.
+    expect(jobs[1]!.regions[0]!.box.y1).toBeLessThan(300);
+  });
+
+  it('loses nothing when a model reads it all as it was', () => {
+    const { overlay, pages } = twoGames();
+    let now = overlay;
+    for (const job of findRepairJobs(overlay, pages, 'all').jobs) {
+      const moves = now.moves.filter((m) => job.moveIds.includes(m.id)).map((m) => m.san);
+      const result = applyRepair(now, job, checkReply(job, [{ firstMoveNumber: 0, moves }]));
+      // Each answer was paid for, so none may be thrown away because the one before it was used.
+      expect(result.outcome).toBe('replaced');
+      now = result.overlay;
+    }
+    expect(mainLine(now)).toEqual(mainLine(overlay));
+    expect(now.moves.map((m) => m.fen)).toEqual(overlay.moves.map((m) => m.fen));
+    expect(now.moves.every((m) => m.source === 'llm')).toBe(true);
+    expect(now.diagrams[0]!.afterMoveId).toBe(now.moves[4]!.id);
+  });
+});
+
+describe('a side line that goes on after what was read again', () => {
+  const main = played('e4 e5 Nf3 Nc6 Bb5 a6');
+  const side = played('Bc4 Bc5 O-O Nf6', { from: main[3]!.fen, prefix: 's', parent: 'm3', isMainLine: false });
+  const job: RepairJob = { id: 'j', diagramId: null, label: null, startFens: [`${PLACEMENT} w KQkq - 0 1`], regions: [], tokens: [{ to: 'd4', castle: null, page: 0, box: { x0: 0, y0: 0, x1: 1, y1: 1 } }], moveIds: [...main.map((m) => m.id), 's0', 's1'] };
+  const other = [{ firstMoveNumber: 1, moves: ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6'] }];
+
+  it('starts again from the diagram printed there, with the same numbers', () => {
+    const book = gameBook([...main, ...side], [printedAfter(side[1]!, 'd')]);
+    const { overlay, outcome } = applyRepair(book, job, checkReply(job, other));
+    expect(outcome).toBe('replaced');
+    expect(overlay.diagrams[0]).not.toHaveProperty('afterMoveId');
+    const rest = overlay.moves.filter((m) => m.id.startsWith('s'));
+    expect(rest.map((m) => [m.san, m.parentId, m.diagramId, moveNumber(m).number])).toEqual([['O-O', null, 'd', 4], ['Nf6', 's2', 'd', 4]]);
+    expect(play(startFenOf(overlay, rest[0]!), 'O-O')).toBe(rest[0]!.fen);
+  });
+
+  it('goes with it when there is none', () => {
+    const { overlay } = applyRepair(gameBook([...main, ...side]), job, checkReply(job, other));
+    expect(overlay.moves.map((m) => m.san)).toEqual(['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6']);
   });
 });

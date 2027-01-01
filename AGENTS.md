@@ -94,12 +94,13 @@ changes need none. Records are history: one that no longer holds is marked `supe
 |---|---|
 | `src/core` | Pure logic with tests: moves, the overlay, the notebook, guessing, practice, sharing files |
 | `src/vision` | Finding diagrams and reading their pieces |
-| `src/pdf`, `src/analysis` | Reading PDFs, and analyzing a book in a worker |
+| `src/pdf`, `src/analysis` | Reading PDFs and analyzing a book, both in workers |
 | `src/llm` | Providers, prompts, cost and time estimates, AI reading |
 | `src/app` | The React app. `App.tsx` wires the screen together |
 | `server` | The local helper that holds the sign-in to a ChatGPT or GitHub Copilot plan, run by the desktop app and by `npm run dev` |
 | `desktop` | The desktop app's own code: its window, its address and its menu |
 | `tests` | Vitest tests, named after what they cover |
+| `scripts/piece-net` | How the network that reads pieces was trained |
 | `scripts` | Measuring scripts, asset copying, and building and trying the extension and the desktop app |
 | `extension` | The extension's own files, such as the script that opens the app in a tab |
 | `docs` | SPEC, PLAN, ADRs and measured results |

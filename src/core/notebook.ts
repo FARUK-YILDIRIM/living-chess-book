@@ -1,5 +1,5 @@
 import { diagramFen, moveNumber } from './overlay';
-import { isReviewState, type ReviewState } from './repetition';
+import { isReviewState, isTime, type ReviewState } from './repetition';
 import type { BookOverlay, Box, MoveNode } from './types';
 
 /** What the reader was looking at when they wrote something. */
@@ -15,7 +15,15 @@ export interface Anchor {
   bookPage: number | null;
   /** The move as it read at the time, such as `12. Nf3`. */
   label: string | null;
+  /** The reader's own moves from `bookFen` to `fen`, if they were trying some. */
+  line?: readonly string[];
+  /** Arrows and circles the reader drew, in the way of PGN files: `Ge2e4` is green from e2 to e4, `Rd5` a red circle. */
+  drawn?: readonly string[];
 }
+
+/** What a pencil would put in the margin. */
+export const MARKS = ['important', 'question', 'idea'] as const;
+export type Mark = (typeof MARKS)[number];
 
 export type EntryKind = 'note' | 'position' | 'coach';
 
@@ -38,6 +46,8 @@ export interface NotebookEntry {
   review?: ReviewState;
   /** A position saved by the app, because the reader did not find the move there. */
   wasMissed?: boolean;
+  /** A later version may know more of these, so one that is not known is kept and not shown. */
+  mark?: Mark;
 }
 
 export interface Notebook {
@@ -82,7 +92,9 @@ function findMove(overlay: BookOverlay, anchor: Anchor, fen: string | null): Mov
 
 function findDiagramId(overlay: BookOverlay, anchor: Anchor, fen: string | null): string | null {
   if (!fen) return null;
-  const fits = (id: string) => samePosition(diagramFen(overlay, id), fen);
+  // Where a game leads to a diagram, it knows about castling and en passant, which an entry from before did not.
+  const seen = (position: string | null) => position?.split(' ').slice(0, 2).join(' ');
+  const fits = (id: string) => seen(diagramFen(overlay, id)) === seen(fen);
   if (anchor.diagramId && fits(anchor.diagramId)) return anchor.diagramId;
   const page = anchor.bookPage ?? anchor.page;
   return overlay.diagrams.find((d) => d.page === page && fits(d.id))?.id ?? null;
@@ -126,6 +138,26 @@ export function editEntry(notebook: Notebook, id: string, text: string, now: num
   return { ...notebook, entries: notebook.entries.map((e) => (e.id === id ? { ...e, text, updatedAt: now } : e)) };
 }
 
+/** Puts a mark on an entry, or takes it off for null. */
+export function markEntry(notebook: Notebook, id: string, mark: Mark | null, now: number): Notebook {
+  const marked = ({ mark: _, ...entry }: NotebookEntry): NotebookEntry => ({ ...entry, ...(mark ? { mark } : {}), updatedAt: now });
+  return { ...notebook, entries: notebook.entries.map((e) => (e.id === id ? marked(e) : e)) };
+}
+
+/**
+ * Adds a line of the reader's own. One kept before without a word on it grows instead, when this goes on
+ * from it, so that playing on from a kept line does not leave the same moves in the notebook twice.
+ */
+export function keepOwnLine(notebook: Notebook, entry: NotebookEntry): { notebook: Notebook; id: string } {
+  const { line = [], bookFen, moveId, diagramId } = entry.anchor;
+  const isShorter = ({ kind, text, mark, anchor }: NotebookEntry) =>
+    kind === 'note' && !text && !mark && !anchor.drawn?.length && Boolean(anchor.line?.length) && samePosition(anchor.bookFen, bookFen) && anchor.moveId === moveId && anchor.diagramId === diagramId && anchor.line!.every((san, i) => san === line[i]);
+  const shorter = notebook.entries.find(isShorter);
+  if (!shorter) return { notebook: addEntry(notebook, entry), id: entry.id };
+  const grown = { ...shorter, anchor: entry.anchor, updatedAt: entry.updatedAt };
+  return { notebook: { ...notebook, entries: notebook.entries.map((e) => (e === shorter ? grown : e)) }, id: shorter.id };
+}
+
 export function removeEntry(notebook: Notebook, id: string): Notebook {
   return { ...notebook, entries: notebook.entries.filter((e) => e.id !== id) };
 }
@@ -144,6 +176,7 @@ export function findSavedPosition(entries: readonly NotebookEntry[], fen: string
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isTextOrNull = (value: unknown) => value === null || isText(value);
 const isCount = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+const isTexts = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(isText));
 
 function isBox(value: unknown): value is Box {
   const box = value as Partial<Box> | null;
@@ -158,9 +191,10 @@ export function isEntry(value: unknown): value is NotebookEntry {
     (entry.kind === 'note' || entry.kind === 'position' || (entry.kind === 'coach' && isText(entry.question))) &&
     (entry.highlight === undefined || (Array.isArray(entry.highlight) && entry.highlight.every(isBox))) &&
     (entry.review === undefined || isReviewState(entry.review)) &&
+    (entry.mark === undefined || isText(entry.mark)) &&
     isText(entry.text) &&
-    isCount(entry.createdAt) &&
-    isCount(entry.updatedAt) &&
+    isTime(entry.createdAt) &&
+    isTime(entry.updatedAt) &&
     Boolean(anchor) &&
     isCount(anchor!.page) &&
     isTextOrNull(anchor!.fen) &&
@@ -168,7 +202,9 @@ export function isEntry(value: unknown): value is NotebookEntry {
     isTextOrNull(anchor!.moveId) &&
     isTextOrNull(anchor!.diagramId) &&
     (anchor!.bookPage === null || isCount(anchor!.bookPage)) &&
-    isTextOrNull(anchor!.label)
+    isTextOrNull(anchor!.label) &&
+    isTexts(anchor!.line) &&
+    isTexts(anchor!.drawn)
   );
 }
 
@@ -207,16 +243,21 @@ export interface MarkdownWords {
   savedPosition: string;
   ownMoves: string;
   coach: string;
+  marks?: Readonly<Record<Mark, string>>;
+  /** The reader's own moves of an entry, as a book would write them. */
+  ownLine?: (anchor: Anchor) => string | null;
 }
 
 /** A file to read or keep, in the order of the book. It holds no book text. */
 export function notebookToMarkdown(entries: readonly NotebookEntry[], words: MarkdownWords): string {
   const sorted = entries.slice().sort((a, b) => a.anchor.page - b.anchor.page || a.createdAt - b.createdAt);
   const parts = [`# ${words.title}`];
-  for (const { kind, text, anchor, question } of sorted) {
+  for (const { kind, text, anchor, question, mark } of sorted) {
     const isOwn = Boolean(anchor.fen) && !samePosition(anchor.fen, anchor.bookFen);
-    const heading = [words.page(anchor.page + 1), anchor.label, isOwn ? words.ownMoves : null, kind === 'position' ? words.savedPosition : null];
+    const heading = [words.page(anchor.page + 1), anchor.label, isOwn ? words.ownMoves : null, kind === 'position' ? words.savedPosition : null, mark && words.marks?.[mark]];
     const lines = [`## ${heading.filter(Boolean).join(' · ')}`];
+    const ownLine = isOwn ? words.ownLine?.(anchor) : null;
+    if (ownLine) lines.push(ownLine);
     if (anchor.fen) lines.push(`\`${anchor.fen}\``);
     if (kind === 'coach') lines.push(`**${question ?? ''}**`, `${words.coach}: ${text}`);
     else if (text) lines.push(text);

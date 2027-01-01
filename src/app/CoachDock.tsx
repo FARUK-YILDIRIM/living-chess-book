@@ -1,24 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import { keepInside, type Offset } from '../core/floatingWindow';
+import { useEffect, useRef, useState } from 'react';
 import type { Anchor, NotebookEntry } from '../core/notebook';
 import { CoachAnswer, submitKeys, useAnchorText, type PlayedMove } from './NotebookPanel';
-import { readSetting, removeSetting, useI18n, writeSetting } from './I18nContext';
+import { useI18n } from './I18nContext';
 import type { MessageKey } from './i18n';
 import type { CoachState } from './useCoach';
+import { useFloating } from './useFloating';
 import type { NotebookState } from './useNotebook';
 
 const SELECTION_SHOWN = 60;
 const PLACE_KEY = 'chess-coach.coach-place';
-const USUAL_PLACE: Offset = { x: 0, y: 0 };
-
-function readPlace(): Offset {
-  try {
-    const stored = JSON.parse(readSetting(PLACE_KEY) ?? 'null') as Partial<Offset> | null;
-    return typeof stored?.x === 'number' && typeof stored.y === 'number' ? { x: stored.x, y: stored.y } : USUAL_PLACE;
-  } catch {
-    return USUAL_PLACE;
-  }
-}
 
 const QUESTIONS: readonly MessageKey[] = ['What is the plan here?', 'Why is this move played?', 'What should I watch out for?'];
 
@@ -57,54 +47,7 @@ export function CoachDock({ coach, notebook, anchor, isOpen, isGuessing, onOpenC
     setDraft(prefillText.current);
     box.current?.focus();
   }, [prefillId]);
-  const [place, setPlace] = useState(readPlace);
-  const placeNow = useRef(place);
-  placeNow.current = place;
-  const windowBox = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ pointerX: number; pointerY: number; from: Offset } | null>(null);
-
-  /** The room is the whole reader, so the window can also be taken off the page. */
-  const fit = useCallback((wanted: Offset): Offset => {
-    const box = windowBox.current;
-    const room = box?.closest('.reader');
-    return box && room ? keepInside(wanted, placeNow.current, box.getBoundingClientRect(), room.getBoundingClientRect()) : wanted;
-  }, []);
-
-  const refit = useCallback(() => {
-    const now = placeNow.current;
-    const fitted = fit(now);
-    if (fitted.x !== now.x || fitted.y !== now.y) setPlace(fitted);
-  }, [fit]);
-
-  // The notebook opening or a smaller window can leave it out of reach, as can a place saved on a larger screen.
-  useLayoutEffect(refit);
-  useEffect(() => {
-    window.addEventListener('resize', refit);
-    return () => window.removeEventListener('resize', refit);
-  }, [refit]);
-
-  const startDrag = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target as Element).closest('button')) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointerX: event.clientX, pointerY: event.clientY, from: placeNow.current };
-  };
-
-  const moveDrag = (event: PointerEvent<HTMLElement>) => {
-    const started = drag.current;
-    if (started) setPlace(fit({ x: started.from.x + event.clientX - started.pointerX, y: started.from.y + event.clientY - started.pointerY }));
-  };
-
-  const endDrag = () => {
-    if (!drag.current) return;
-    drag.current = null;
-    writeSetting(PLACE_KEY, JSON.stringify(placeNow.current));
-  };
-
-  const putBack = (event: MouseEvent<HTMLElement>) => {
-    if ((event.target as Element).closest('button')) return;
-    setPlace(fit(USUAL_PLACE));
-    removeSetting(PLACE_KEY);
-  };
+  const floating = useFloating<HTMLDivElement>(PLACE_KEY);
 
   // Earlier answers can hold the moves being worked out, so only what is asked now is shown.
   const guessStart = useRef<number | null>(null);
@@ -183,23 +126,21 @@ export function CoachDock({ coach, notebook, anchor, isOpen, isGuessing, onOpenC
 
   return (
     <div
-      ref={windowBox}
+      ref={floating.box}
       className="coach-dock coach-window"
-      style={{ transform: `translate(${place.x}px, ${place.y}px)` }}
+      style={floating.style}
       role="dialog"
       aria-label={t('Coach')}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') close();
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        close();
       }}
     >
       <header
         className="coach-head"
         title={t('Drag to move. Double-click to put it back.')}
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onDoubleClick={putBack}
+        {...floating.head}
       >
         <strong>{t('Coach')}</strong>
         <span className="coach-where" title={anchorText(anchor)}>

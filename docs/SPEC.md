@@ -14,37 +14,48 @@ who love chess.
 
 ## User flow
 
-1. Open a PDF.
+1. Open a PDF. It joins the library, where the reader can rename it ([ADR-0033](adr/0033-a-library-that-looks-like-one.md)).
 2. The app analyses it locally and shows progress.
-3. Read the book: original page, live board and study notebook on one screen.
-4. Click a diagram or move: the board jumps to that position.
-5. Step through the line with the arrow keys, and try moves on the board.
-6. Type a note, or save the position. It attaches to the page and position by itself.
+3. Read the book: original page, live board and study notebook on one screen. The board and the notebook can be
+   closed, and made larger or smaller ([ADR-0034](adr/0034-a-desk-to-study-at.md)).
+4. Click a diagram or move: the board jumps to that position, and the diagram on the page becomes a board too.
+5. Step through the line with the arrow keys, and try moves on the board. They stand in the list of moves beside the
+   book's, and can be kept.
+6. Type a note, mark it, draw arrows, or save the position. It attaches to the page and position by itself.
 7. Click anything in the notebook to return to that page and position.
 8. Turn on the engine to see its lines, or solve a diagram or guess the book's moves with what
    follows covered. A wrong move gets the engine's view, and a move found only after a wrong try, or
    shown, comes back later for practice.
 9. Ask the coach about the position or a selected passage, and click the moves in its answer.
-10. Practise saved positions when they come back.
+10. Practise saved positions when they come back, or do the day's study over all books.
 11. Review what the app was unsure about, and correct it. Correct any diagram from the board too,
     since one read wrongly but with confidence is never in the review queue.
-12. Reopen the book later with the analysis, corrections and notebook intact.
+12. Search the book, look a position up in other books, or take moves out as PGN.
+13. Reopen the book later, from where they left off, with the analysis, corrections and notebook intact.
 
 ## In scope now
 
 - PDFs with a usable text layer, including OCR layers over scans.
-- Algebraic notation, with letters or figurines.
-- Diagram detection and diagram-to-FEN recognition.
+- Algebraic notation, with figurines or the letters of over 20 languages, short or in full, and the old English
+  notation ([ADR-0029](adr/0029-reading-moves-as-whole-games.md)).
+- Whose move it is from captions, letters and printed marks, and diagrams printed from Black's side.
+- Diagram detection and diagram-to-FEN recognition ([ADR-0028](adr/0028-reading-diagrams-with-a-small-network.md)).
+- A live board in the place of a diagram ([ADR-0030](adr/0030-a-live-board-on-the-page.md)).
 - Main lines and side lines, kept as a move tree.
 - A review queue for low-confidence items.
 - Local persistence, and an overlay export that contains no book text.
+- Lines of the reader's own beside the book's moves, and notes among them
+  ([ADR-0034](adr/0034-a-desk-to-study-at.md)).
 - A study notebook that needs no AI, and a notes export that contains no book text of the app's
   own making. A coach's answer in it is the model's words.
 - A local chess engine, and a mode for guessing the book's moves
   ([ADR-0014](adr/0014-local-engine-and-guessing.md)).
 - A coach for questions on a position or passage, which needs the reader's own provider
   ([ADR-0015](adr/0015-coach.md)).
-- Practice of saved positions ([ADR-0016](adr/0016-practice-of-saved-positions.md)).
+- Practice of saved positions ([ADR-0016](adr/0016-practice-of-saved-positions.md)), with waits by FSRS, a day's
+  study over all books and a log of it ([ADR-0031](adr/0031-repeating-and-studying-day-by-day.md)).
+- Search, the same position in other books, PGN and FEN
+  ([ADR-0032](adr/0032-taking-moves-out-and-finding-things.md)).
 - Progress through a book's diagrams ([ADR-0017](adr/0017-active-study-loop.md)).
 - Optional AI reading ([ADR-0010](adr/0010-optional-llm-line-repair.md)).
 - A browser extension for Chrome, Edge and Firefox ([ADR-0021](adr/0021-browser-extension.md),
@@ -56,7 +67,7 @@ who love chess.
 
 ## Out of scope
 
-OCR of PDFs with no text layer, descriptive notation, overlay sharing as a service, importing
+OCR of PDFs with no text layer, overlay sharing as a service, importing
 games from chess websites. Analysis makes no LLM calls.
 
 ## Success criteria

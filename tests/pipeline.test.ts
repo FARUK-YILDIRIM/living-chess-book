@@ -13,7 +13,9 @@ describe('wordsFromRuns', () => {
   it('splits a run with spaces into words', () => {
     const words = wordsFromRuns([run('1.e4 e5', 0, 70)], 3);
     expect(words.map((w) => w.text)).toEqual(['1.e4', 'e5']);
-    expect(words[1]!.box.x0).toBe(50);
+    // Letters differ in width, so the second word starts a little before an even share would put it.
+    expect(words[1]!.box.x0).toBeGreaterThan(44);
+    expect(words[1]!.box.x0).toBeLessThan(50);
     expect(words[0]!.page).toBe(3);
   });
 

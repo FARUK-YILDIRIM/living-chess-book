@@ -21,18 +21,21 @@ Keep this in step with the app: a listing that claims more than the app does can
 ```text
 Living Chess Book turns a chess book PDF you own into a study workspace. The book's own pages stay as they are, and its moves and diagrams become clickable.
 
-• Click a move or a diagram to see it on a live board, and step through lines with the arrow keys.
-• Try your own moves, and see what the Stockfish engine thinks of them.
+• Click a move to see it on a live board, and step through lines with the arrow keys. A diagram becomes a board in its own place on the page.
+• Try your own moves. They stand beside the book's, and you can keep the lines worth keeping.
+• See what the Stockfish engine thinks of any position.
 • Solve diagrams and guess the book's moves, with what follows hidden on the page.
-• Keep a notebook beside the page. Notes and saved positions attach to the page by themselves.
-• Practise saved positions again at growing intervals.
+• Keep a notebook beside the page. Notes and saved positions attach to the page by themselves, and keep the arrows you draw.
+• Practise saved positions from all your books just before you would forget them, and solve a few new diagrams each day.
+• Search a book, find the same position in your other books, and save moves as PGN.
 • Ask an AI coach about a position, if you connect a provider of your choice.
 
 Private by design
-Everything runs on your computer: the book, your notes and the engine. Nothing is sent anywhere unless you set up an AI provider and agree first, and then only to the provider you chose, with your own API key. There are no accounts, no analytics and no ads. The extension asks for no access to the websites you visit.
+Everything runs on your computer: the book, your notes and the engine. Nothing is sent anywhere unless you set up an AI provider and agree first, and then only to the provider you chose, with your own API key. A link can open a position on Lichess, and does so only when you click it. There are no accounts, no analytics and no ads. The extension asks for no access to the websites you visit.
 
 Good to know
 • It works best with digital PDFs whose text can be selected. A scanned book needs a text layer, and is read less reliably.
+• It reads figures, the piece letters of over 20 languages and the old English notation.
 • It lists what it was unsure of, so that you can check and correct it, and any diagram can be corrected from the board.
 • Use it only with books you own.
 
@@ -85,6 +88,9 @@ Declare it as follows, and state it the same way in the privacy policy:
 - **Authentication information:** yes. The reader's own API key, sent only to their chosen
   provider to authorise the request. It is stored on the computer only if the reader asks.
 - All other categories: no.
+
+**Open in Lichess** is a link. When the reader clicks it, their browser opens lichess.org with the
+position in the address. The extension itself sends nothing there.
 
 The engine's lines also go with a coach question. They are worked out on the computer and are not
 user data. When in doubt, declare more rather than less: a listing that claims less than the

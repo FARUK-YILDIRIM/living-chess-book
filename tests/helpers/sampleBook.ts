@@ -14,7 +14,8 @@ export const SAMPLE_DIAGRAMS = [
 
 const ROLES: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
-async function loadPieces(): Promise<Map<string, Image>> {
+/** The piece drawings that come with the board, which are free to use. */
+export async function loadPieces(): Promise<Map<string, Image>> {
   const css = fs.readFileSync('node_modules/chessground/assets/chessground.cburnett.css', 'utf8');
   const pieces = new Map<string, Image>();
   for (const [letter, role] of Object.entries(ROLES)) {

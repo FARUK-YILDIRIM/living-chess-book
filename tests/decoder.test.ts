@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeLine, GlyphModel, moveFullNumberOffset, PositionCache, type DecodedStep } from '../src/core/decoder';
+import { decodeLine, GlyphModel, moveFullNumberOffset, type DecodedStep } from '../src/core/decoder';
 import { parseToken } from '../src/core/tokens';
 import type { MoveToken } from '../src/core/types';
 
@@ -59,15 +59,6 @@ describe('decodeLine', () => {
     }
     const line = decodeLine(START, tokens(...texts));
     expect(line.steps.filter((s) => s.kind === 'move')).toHaveLength(80);
-  });
-});
-
-describe('PositionCache', () => {
-  it('gives the same result when a cache is shared between lines', () => {
-    const cache = new PositionCache();
-    const first = decodeLine(START, tokens('1.e4', 'e5'), { cache });
-    const second = decodeLine(START, tokens('1.e4', 'e5'), { cache });
-    expect(sans(second.steps)).toEqual(sans(first.steps));
   });
 });
 

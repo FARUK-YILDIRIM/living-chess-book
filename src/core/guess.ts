@@ -1,4 +1,4 @@
-import { nextMoves } from './overlay';
+import { diagramSide, moverOf, movesFromDiagram, nextMoves } from './overlay';
 import type { EngineScore } from './uci';
 import type { BookOverlay, Box, Diagram, MoveNode } from './types';
 
@@ -11,10 +11,15 @@ export interface BookPlace {
 /** The moves the book gives from here, main line first. */
 export function bookMovesFrom(overlay: BookOverlay, { moveId, diagramId }: BookPlace): MoveNode[] {
   if (moveId) return nextMoves(overlay, moveId);
-  if (!diagramId) return [];
-  return overlay.moves
-    .filter((m) => m.parentId === null && m.diagramId === diagramId)
-    .sort((a, b) => Number(b.isMainLine) - Number(a.isMainLine));
+  return diagramId ? movesFromDiagram(overlay, diagramId) : [];
+}
+
+/** The moves a reader can be asked for here. What the other side would play from a diagram is not among them. */
+export function movesToFind(overlay: BookOverlay, place: BookPlace): MoveNode[] {
+  const moves = bookMovesFrom(overlay, place);
+  if (place.moveId || !place.diagramId) return moves;
+  const side = diagramSide(overlay, place.diagramId);
+  return moves.filter((move) => moverOf(move) === side);
 }
 
 /** The moves still ahead in the book, which must stay out of sight while the reader guesses. */
@@ -97,10 +102,15 @@ export function coverBoxes(pageWidth: number, pageHeight: number, place: Box): B
 /** Survives a new analysis, unlike the id of a diagram. */
 export const diagramKey = (diagram: Pick<Diagram, 'page' | 'placement'>) => `${diagram.page}|${diagram.placement}`;
 
+/** On one page, diagrams are kept in the order they are read in, whichever way the page is laid out. */
+const inReadingOrder = (diagrams: readonly Diagram[]) => diagrams.slice().sort((a, b) => a.page - b.page);
+
 /** The diagrams that can be solved, because the book plays moves from them, in reading order. */
 export function solvableDiagrams(overlay: BookOverlay): Diagram[] {
-  const withMoves = new Set(overlay.moves.filter((m) => m.parentId === null && m.diagramId).map((m) => m.diagramId));
-  return overlay.diagrams.filter((d) => withMoves.has(d.id)).sort((a, b) => a.page - b.page || a.box.y0 - b.box.y0);
+  const starts = new Set<string | null>();
+  for (const move of overlay.moves) starts.add(move.parentId === null ? `d ${move.diagramId} ${moverOf(move)}` : `m ${move.parentId}`);
+  const hasMoves = (d: Diagram) => (d.sideToMove ? starts.has(`d ${d.id} ${d.sideToMove}`) : starts.has(`d ${d.id} w`) || starts.has(`d ${d.id} b`));
+  return inReadingOrder(overlay.diagrams.filter((d) => hasMoves(d) || (d.afterMoveId !== undefined && starts.has(`m ${d.afterMoveId}`))));
 }
 
 /** The next one not yet solved, from a page on, and then from the start of the book. */
@@ -108,8 +118,8 @@ export function nextUnsolved(overlay: BookOverlay, solved: ReadonlySet<string>, 
   const open = solvableDiagrams(overlay).filter((d) => !solved.has(diagramKey(d)));
   const others = open.filter((d) => d.id !== after?.id);
   // The board can be far from the page being read, and the page is what the reader is looking at.
-  const isOnSamePage = after?.page === fromPage;
-  const isLater = (d: Diagram) => (isOnSamePage ? d.page > fromPage || (d.page === fromPage && d.box.y0 > after!.box.y0) : d.page >= fromPage);
+  const order = after?.page === fromPage ? inReadingOrder(overlay.diagrams).map((d) => d.id) : null;
+  const isLater = (d: Diagram) => (order ? order.indexOf(d.id) > order.indexOf(after!.id) : d.page >= fromPage);
   return others.find(isLater) ?? others[0] ?? open[0] ?? null;
 }
 
