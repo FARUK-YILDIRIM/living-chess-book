@@ -25,27 +25,24 @@ interface Sample {
 
 export interface PreparationState {
   percent: number;
-  /** Recent points in the moves stage, the first of which is where the stage began. */
+  /** Recent points in the whole job, the first of which is where it began. */
   samples: readonly Sample[];
   remainingMs: number | null;
 }
 
 export const NEW_PREPARATION: PreparationState = { percent: 0, samples: [], remainingMs: null };
 
-/** Where each stage starts and ends in the whole. Finding moves takes nearly all of the time. */
+/** Where each stage starts and ends in the whole. In a book of 230 pages, reading them took half of the time. */
 const STAGE_RANGES: Record<PreparationStage, readonly [number, number]> = {
   opening: [0, 0],
-  reading: [0, 5],
-  diagrams: [5, 10],
-  moves: [10, 100],
+  reading: [0, 50],
+  diagrams: [50, 60],
+  moves: [60, 100],
 };
 
-/**
- * The first moves go quickly and the speed keeps changing, so an early estimate is badly wrong.
- * On a real book the estimate at 12 seconds said under a minute, with nearly 2.5 minutes to go.
- */
-const MIN_MS_BEFORE_ESTIMATE = 30_000;
-const MIN_SHARE_BEFORE_ESTIMATE = 0.2;
+/** The first pages are mostly a cover and a list of contents, so they say little about the rest. */
+const MIN_MS_BEFORE_ESTIMATE = 8000;
+const MIN_SHARE_BEFORE_ESTIMATE = 0.1;
 const RECENT_WINDOW_MS = 30_000;
 const ALMOST_DONE_SHARE = 0.98;
 const MINUTE_MS = 60_000;
@@ -58,8 +55,8 @@ function percentOf({ stage, share }: Progress): number {
   return from + (to - from) * clamp(share);
 }
 
-function timeLeftOf(state: PreparationState, stage: PreparationStage, share: number): TimeLeft {
-  if (stage === 'moves' && clamp(share) >= ALMOST_DONE_SHARE) return { kind: 'almost' };
+function timeLeftOf(state: PreparationState, share: number): TimeLeft {
+  if (share >= ALMOST_DONE_SHARE) return { kind: 'almost' };
   if (state.remainingMs === null) return { kind: 'calculating' };
   if (state.remainingMs < MINUTE_MS) return { kind: 'under-a-minute' };
   return { kind: 'minutes', minutes: Math.ceil(state.remainingMs / MINUTE_MS) };
@@ -72,17 +69,17 @@ export function advancePreparation(
   now: number,
 ): { state: PreparationState; view: PreparationView } {
   const percent = Math.max(previous.percent, Math.min(99, Math.floor(percentOf(progress))));
-  const share = clamp(progress.share);
+  const share = percentOf(progress) / 100;
   let { samples, remainingMs } = previous;
 
-  if (progress.stage === 'moves') {
+  if (progress.stage !== 'opening') {
     const start = samples[0] ?? { at: now, share };
     const recent = samples.slice(1).filter((sample) => now - sample.at <= RECENT_WINDOW_MS);
     samples = [start, ...recent, { at: now, share }];
 
     const elapsed = now - start.at;
     const done = share - start.share;
-    if (elapsed >= MIN_MS_BEFORE_ESTIMATE && share >= MIN_SHARE_BEFORE_ESTIMATE && done > 0) {
+    if (elapsed >= MIN_MS_BEFORE_ESTIMATE && done >= MIN_SHARE_BEFORE_ESTIMATE) {
       const left = 1 - share;
       const overall = (elapsed * left) / done;
       // The whole run says what is typical, and the last while says what is happening now.
@@ -94,5 +91,5 @@ export function advancePreparation(
   }
 
   const state: PreparationState = { percent, samples, remainingMs };
-  return { state, view: { stage: progress.stage, percent, timeLeft: timeLeftOf(state, progress.stage, share) } };
+  return { state, view: { stage: progress.stage, percent, timeLeft: timeLeftOf(state, share) } };
 }

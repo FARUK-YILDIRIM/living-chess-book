@@ -27,7 +27,7 @@ if ((mode !== 'prepare' && mode !== 'score') || !pdfPath || !overlayPath || !tru
   throw new Error('Usage: npm run eval:llm -- prepare|score <book.pdf> <overlay.json> <truth.json> <dir> [all]');
 }
 
-const document = await getDocument({ data: new Uint8Array(fs.readFileSync(pdfPath)), verbosity: 0 }).promise;
+const document = await getDocument({ data: new Uint8Array(fs.readFileSync(pdfPath)), verbosity: 0, fontExtraProperties: true }).promise;
 const overlay: BookOverlay = overlayFromJson(fs.readFileSync(overlayPath, 'utf8'));
 const truth = JSON.parse(fs.readFileSync(truthPath, 'utf8')) as Record<string, string[]>;
 

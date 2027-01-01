@@ -190,8 +190,8 @@ export function coachPrompt(context: CoachContext): string {
 /** A piece of a coach's reply, as the screen should show it. */
 export type ReplyPart =
   | { kind: 'text'; text: string }
-  /** A move checked against the rules, which can be played on the board. */
-  | { kind: 'move'; san: string; fen: string; from: string; to: string }
+  /** A move checked against the rules, which can be played on the board. `path` is how it is reached, with itself last. */
+  | { kind: 'move'; san: string; fen: string; from: string; to: string; path: string[] }
   /** In a line of play, something the rules do not allow, or that cannot be checked after one. */
   | { kind: 'bad-move'; text: string }
   /** A move named in a sentence that cannot be played now. It may be meant for later in a plan. */
@@ -204,12 +204,12 @@ const LEADING_NUMBER = /^\d+\.+/;
 const CLEARLY_A_MOVE = /^(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?$/;
 const BARE_MOVE = /(?<![\w-])(O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)(?![\w-])/g;
 
-function play(chess: Chess, san: string): Extract<ReplyPart, { kind: 'move' }> | null {
+function play(chess: Chess, san: string, before: readonly string[] = []): Extract<ReplyPart, { kind: 'move' }> | null {
   try {
     const move = chess.move(san);
     // chess.js takes `--` as passing a turn, which is not a move in chess.
     if (move.san === '--') return null;
-    return { kind: 'move', san: move.san, fen: chess.fen(), from: move.from, to: move.to };
+    return { kind: 'move', san: move.san, fen: chess.fen(), from: move.from, to: move.to, path: [...before, move.san] };
   } catch {
     return null;
   }
@@ -230,11 +230,14 @@ function parseLine(body: string, fen: string | null): ReplyPart[] {
   const chess = newBoard(fen);
   const parts: ReplyPart[] = [];
   let isGood = chess !== null;
+  let path: string[] = [];
   tokens.forEach((token, index) => {
     if (index) parts.push({ kind: 'text', text: ' ' });
-    const move = isGood && chess ? play(chess, token) : null;
-    if (move) parts.push(move);
-    else {
+    const move = isGood && chess ? play(chess, token, path) : null;
+    if (move) {
+      parts.push(move);
+      path = move.path;
+    } else {
       isGood = false;
       parts.push({ kind: 'bad-move', text: token });
     }

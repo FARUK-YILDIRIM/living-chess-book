@@ -1,5 +1,5 @@
 import { isEntry, type Notebook, type NotebookEntry } from './notebook';
-import { overlayFromJson, play, settleReview, startFenOf } from './overlay';
+import { apart, overlayFromJson, play, settleReview, startFenOf } from './overlay';
 import type { BookOverlay, MoveNode, ReviewItem } from './types';
 import { checkPlacement } from '../vision/placement';
 
@@ -94,7 +94,11 @@ export function analysisFromFile(text: string, book: BookIdentity): ImportedAnal
   // Moves whose line never reaches a start, as with a missing parent, cannot be placed.
   dropped += overlay.moves.filter((m) => !seen.has(m.id)).length;
 
-  return { overlay: settleReview({ ...draft, moves: kept, review: [...draft.review, ...added] }), dropped };
+  // A diagram in the middle of a game is tied to the move that leads to it, which has to lead there.
+  const positions = new Map(kept.map((m) => [m.id, m.fen.split(' ')[0]]));
+  const tied = diagrams.map((d) => (d.afterMoveId && positions.get(d.afterMoveId) !== d.placement ? apart(d) : d));
+
+  return { overlay: settleReview({ ...draft, diagrams: tied, moves: kept, review: [...draft.review, ...added] }), dropped };
 }
 
 /** Corrections the reader made, which an imported analysis would replace. */

@@ -61,3 +61,9 @@ export function checkPlacement(placement: string): string[] {
   }
   return issues;
 }
+
+/**
+ * Whether a board shows no whole position, but only what a book wants to talk about, such as the pawns of
+ * an opening. Such a drawing leaves both kings out, while a misread one has mostly lost only one.
+ */
+export const isStructure = (placement: string): boolean => /[pP]/.test(placement) && !/k/i.test(placement);

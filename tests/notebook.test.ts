@@ -16,8 +16,10 @@ import {
   type Anchor,
   type NotebookEntry,
 } from '../src/core/notebook';
+import { fenFromDiagram } from '../src/core/book';
 import { diagramFen } from '../src/core/overlay';
 import type { BookOverlay, Diagram, MoveNode } from '../src/core/types';
+import { bookOf, played, printedAfter } from './helpers/game';
 
 const BOX = { x0: 0, y0: 0, x1: 1, y1: 1 };
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
@@ -154,6 +156,16 @@ describe('going back to an entry', () => {
     const fen = diagramFen(book, 'new')!;
     const target = resolveAnchor(book, anchor({ fen, bookFen: fen, moveId: null, diagramId: 'old', label: null }));
     expect(target.board).toEqual({ moveId: null, diagramId: 'new', exploreFen: null });
+  });
+
+  it('finds a diagram that was saved before the moves to it were known', () => {
+    // A drawing does not show that a pawn can be taken in passing, or that a rook has moved, and an entry from then does not know.
+    const moves = played('e4 Nf6 e5 d5');
+    const book = bookOf(moves, [printedAfter(moves[3]!, 'd', { page: 3 })]);
+    const fen = fenFromDiagram(book.diagrams[0]!.placement, 'w');
+    expect(fen).not.toBe(diagramFen(book, 'd'));
+    const target = resolveAnchor(book, anchor({ fen, bookFen: fen, moveId: null, diagramId: 'd', label: null }));
+    expect(target.board).toEqual({ moveId: null, diagramId: 'd', exploreFen: null });
   });
 
   it('shows what was saved when a diagram has since been corrected', () => {

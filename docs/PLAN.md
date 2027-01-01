@@ -48,6 +48,15 @@ Each task is one commit or more, with tests first where the logic is pure.
 | 42 | Version 0.2.0, the first with the desktop app: downloads in the README, and a workflow that makes a draft release for the owner to publish ([ADR-0025](adr/0025-packaging-the-desktop-app.md)) | The workflow passed on all four and made the draft, with the five installers and the extension's zip. The Linux package and the zip were then taken from the draft and tried: the sample book opens and the engine runs in both. The step that makes the draft was also run against a stand-in for GitHub: a second draft, a published version and a missing file. The owner published it on 2026-12-25, and every link in the README then gave the file that was in the draft. Not tried: the installers by hand, and a real ChatGPT account |
 | 43 | A guide for contributors, a security policy, a code of conduct, and forms for issues and pull requests ([ADR-0027](adr/0027-contributions.md)) | The guide's steps were followed in a clean copy: install, type check, 695 tests, build, and the app opens. The forms were checked against GitHub's rules for them, and every link inside the repository leads somewhere. Not tried: the forms on GitHub, which shows them only from `main`, and the private form for security, which the owner has to turn on |
 | 44 | Checks that run on every pull request, those from forks too, with no secrets and no right to write ([ADR-0027](adr/0027-contributions.md)) | Checked with actionlint, and every step was run in order in a clean copy. Not tried: on GitHub, where it first runs on the pull request that adds it, and on one from a fork |
+| 45 | Reading diagrams with a small network of our own, and finding boards without a frame ([ADR-0028](adr/0028-reading-diagrams-with-a-small-network.md)) | Tested, and measured on twelve books made for it, on thirteen samples publishers give away, on one book from 1921 with scanned diagrams, and on three of the test books turned into scans: see [spike-results.md](spike-results.md). Not tried: a whole book by one of today's publishers, and a real scan with the hidden text of another program |
+| 46 | Reading moves as whole games, in over 20 languages and the old English notation, with whose move it is from printed marks and diagrams from Black's side ([ADR-0029](adr/0029-reading-moves-as-whole-games.md)) | Tested, and measured on the same books. Every move read from the samples was compared with the word it was read from |
+| 47 | A live board in the place of a diagram, a choice of piece for promotions, and letters on the edge in their own squares ([ADR-0030](adr/0030-a-live-board-on-the-page.md)) | Tried in a browser, in wide and narrow windows and in the dark theme |
+| 48 | FSRS, a day's study, a log of it and blindfold ([ADR-0031](adr/0031-repeating-and-studying-day-by-day.md)) | Tested, compared with the FSRS library, and tried in a browser with the clock moved on |
+| 49 | PGN, FEN, a link to Lichess, search, and the same position in other books ([ADR-0032](adr/0032-taking-moves-out-and-finding-things.md)) | Tested, every exported game played again, and tried in a browser |
+| 50 | A first screen with where the reader left off, today's study and a shelf of covers, and names for books ([ADR-0033](adr/0033-a-library-that-looks-like-one.md)) | Tested, and tried in a browser with ten books: at 1280, 760 and 390 pixels, in both themes, by keyboard, and with a file dragged over it |
+| 51 | Pages drawn and read in workers, several at a time, with a progress bar and a time left that go by the pages ([ADR-0028](adr/0028-reading-diagrams-with-a-small-network.md)) | Tested, and timed in a browser on books of 105 and 230 pages, in the extension and in the desktop app |
+| 52 | A desk to study at: columns that close and change size, own lines that stay beside the book's, notes in the order of the book with marks and arrows, every key in one place, and an enlarged page that stays where it is read ([ADR-0034](adr/0034-a-desk-to-study-at.md)) | Tested, and tried in a browser: a study session with own lines, notes, the engine and practice, from 1440 to 360 pixels, in both themes and languages, and with 12,000 moves and 400 notes. The page's place at ten window sizes, at every size of the page and with each column open and closed |
+| 53 | Version 0.3.0: tasks 45 to 52 in one release, with notes for readers, new pictures of the sample book and a new text for the stores | Every check of the workflows was run on Linux from a clean install. Books and notes made with 0.2.0 were opened with it, in the extension and in the desktop app. Everything added was compared with the text and the diagrams of the books it was measured on, and holds nothing of them but the first moves of common openings. Not tried: Windows, macOS and Firefox by hand, and a touch screen |
 
 ## Open items
 
@@ -75,7 +84,6 @@ Each task is one commit or more, with tests first where the logic is pure.
 - Follow the computer's proxy settings in the desktop app's requests to OpenAI and GitHub.
 - Tell readers of the extension that the desktop app can use their plan, now that it is released.
 - Text printed sideways on an upright page gets a wrong crop.
-- Try more digital books. Only one has been measured, and its page layouts shaped the reader.
 - Score moves in the browser as well as on the command line, since the two draw pages differently.
 - Ask about a doubtful diagram where the reader meets it too, as moves already are. Any diagram can be
   corrected from the board, but the app does not point out a doubtful one there.
@@ -99,8 +107,14 @@ Each task is one commit or more, with tests first where the logic is pure.
   over instead.
 - Piece names are not saved, so the Pieces tab is empty after reopening a book until it is
   analyzed again.
-- Promotions other than to a queen cannot be read from a book or played on the board. So a book's underpromotion cannot be guessed.
-- Analysis takes minutes, and should be faster.
-- A diagram with no caption such as "Black to move" and no moves read after it is given White to
-  move. It can be corrected, but the app does not say it guessed. Some books print a mark beside the
-  diagram instead, such as a triangle, which the app does not read.
+- Try the new reader on whole books, and on real scans. The publishers' samples are five to thirty-five pages long,
+  and the scans were made from test books.
+- In a scan of a book with figures, the hidden text takes one figure for many signs. Most moves then come out right,
+  but many are marked for the reader to check.
+- With the board's column closed in a window of about 850 to 1,100 pixels, the small board can lie over the move that was
+  clicked. The reader has to drag it away.
+- Analyses made by an earlier version stay as they were until the reader analyzes again. The app does not say that a
+  new analysis would be better.
+- `npm audit` reports a high advisory in `tar`, which electron-builder uses to pack the desktop app. Every version 26 of
+  electron-builder asks for `tar` 7, and only version 8 is fixed. It is not in what ships. Look again when
+  electron-builder moves on.

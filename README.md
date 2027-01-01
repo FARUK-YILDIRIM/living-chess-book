@@ -8,29 +8,29 @@ runs on your computer.
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/mlojkmfoodhbonbnnilidimdnddminkf?label=Chrome%20Web%20Store&color=4285F4)](https://chromewebstore.google.com/detail/living-chess-book/mlojkmfoodhbonbnnilidimdnddminkf)
 [![Firefox Add-ons](https://img.shields.io/amo/v/living-chess-book?label=Firefox%20Add-ons&color=FF7139)](https://addons.mozilla.org/firefox/addon/living-chess-book/)
 
-![Clicking the moves on a book's page plays them on the board, and the engine shows its lines](docs/images/demo.gif)
+![Clicking the moves on a book's page plays them on the board. The reader tries a line, keeps it, writes a note and asks the engine](docs/images/demo.gif)
 
 ## What it does
 
 The book's own pages stay as they are. Its moves and diagrams become clickable, and the board follows.
 
 - **Read with a live board.** Click a move or diagram, step through lines with the arrow keys, and
-  try your own moves.
+  try your own moves, which stay beside the book's. The diagram on the page becomes a board as well.
 - **Check with an engine.** Stockfish runs on your computer, with a bar, arrows, its best lines and
   how the book's move compares.
 - **Study actively.** Solve diagrams and guess the book's moves, with what follows hidden on the page.
-- **Keep a notebook.** Notes and saved positions attach to the page and position by themselves, and
-  come back for practice at growing intervals.
+- **Keep a notebook.** Notes attach to the page and position by themselves, and stand among the moves.
+  Saved positions come back for practice at growing intervals.
 - **Ask a coach**, if you connect an AI provider of your choice.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/store/screenshot-1-book-and-notebook.png" alt="A book's page beside the board, with notes tied to its moves"><p align="center">Notes tied to the book's moves</p></td>
+    <td width="50%"><img src="docs/store/screenshot-1-book-and-notebook.png" alt="A book's page beside the board, with the reader's own moves and notes among the book's"><p align="center">Your own moves and notes beside the book's</p></td>
     <td width="50%"><img src="docs/store/screenshot-2-engine.png" alt="The engine panel, with a bar, arrows and the best line"><p align="center">The engine's view of the position</p></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/store/screenshot-3-solve.png" alt="Solving a diagram, with the moves that follow hidden on the page"><p align="center">Solving a diagram from the book</p></td>
-    <td width="50%"><img src="docs/store/screenshot-4-library.png" alt="The library, with the book and how far its study has come"><p align="center">Your library, kept on your computer</p></td>
+    <td width="50%"><img src="docs/store/screenshot-4-library.png" alt="The library, with where the reader left off, a day's study and a shelf of books"><p align="center">Your library, kept on your computer</p></td>
   </tr>
 </table>
 
@@ -57,8 +57,8 @@ An unpacked extension keeps its books and notes only while it is loaded from the
 ### Desktop app
 
 The same app in a window of its own. Choose it to use AI reading and the coach with a ChatGPT plan you
-already pay for, which an extension cannot do. This is its first version, and nobody has signed in with a
-real ChatGPT account yet.
+already pay for, which an extension cannot do. It is still new, and nobody has signed in with a real
+ChatGPT account yet.
 
 | Your computer | Download |
 |---|---|
@@ -96,10 +96,9 @@ See [PRIVACY.md](PRIVACY.md).
 
 **An early version.** It works best with digital PDFs whose text can be selected.
 
-- On one digital book, the local reader got about 90% to 97% of the main line moves right.
-- On a hard scanned book it got about half, against a target of 95%. On a small sample of that book,
-  AI reading with DeepSeek reached 87%, and a stand-in for an API had reached 99%.
-- Diagrams did well without AI.
+- On thirteen samples from publishers, it read all 304 diagrams right, and 97% of the numbered moves.
+- On scans made from test books it got 91% to 98% of the main line moves. Real scans can be harder: an earlier
+  version got about half of one, and AI reading 87% of a small sample of it.
 - The coach has been tried with DeepSeek, but no strong player has judged its advice.
 
 See [docs/spike-results.md](docs/spike-results.md). The app lists what it was unsure of, so that you
@@ -108,20 +107,30 @@ can check and correct it.
 ## Features in detail
 
 - Shows the book's original pages, with clickable moves and diagrams.
-- Reads diagrams into positions, and moves into a tree of main and side lines.
-- Lets you step through lines with the arrow keys, and try your own moves on the board.
+- Reads diagrams into positions, and moves into a tree of main and side lines. It knows figures, the letters
+  of over 20 languages and the old English notation, and the triangles, squares and circles that say whose move it is.
+- Turns a diagram into a live board in its own place on the page, the way round it is printed.
+- Lets you step through lines with the arrow keys, and try your own moves on the board. They stand in the list of moves
+  beside the book's, and you can keep the lines worth keeping.
+- Lets you close the board and the notebook, and make them larger or smaller. With the board closed, a click on a move
+  still shows its position. The question mark key lists every other key.
 - Lists what it is unsure about, so that you can check and correct it.
-- Keeps your books in a library on the first screen, so that one click opens a book at the
-  page you left it. For this it keeps a private copy of each PDF on your computer.
+- Keeps your books in a library on the first screen, with where you left off and today's study, so that one click
+  opens a book at the page you left it. For this it keeps a private copy of each PDF on your computer.
 - Remembers its analysis and your corrections. An analysis or a notebook can be saved to a file and
   opened by someone with the very same PDF, or kept as a backup. Neither holds book text or page images.
 - Can read doubtful lines again with an AI model, if you choose to.
-- Keeps a study notebook beside the page. Notes and saved positions attach to the page and position
-  by themselves, and a click brings you back. You can select text on the page to mark it.
+- Keeps a study notebook beside the page, in the order of the book. Notes and saved positions attach to the page and
+  position by themselves, and a click brings you back. A note can be marked as important, a question or an idea, and
+  keeps the arrows you drew on the board. You can select text on the page to mark it.
 - Runs Stockfish on your computer, and shows its best lines to click through.
 - Lets you solve diagrams and guess the book's moves, with what follows covered on the page. A move
   that is not the book's gets the engine's view of it.
-- Brings saved positions back for practice at growing intervals, and moves you missed sooner.
+- Brings saved positions back for practice just before you would forget them, and moves you missed sooner.
+- Sets out a day's study: what to repeat from all your books, and new diagrams from the ones you choose. It shows how
+  many days in a row you kept at it.
+- Finds words, moves, diagrams and your notes in a book, and the same position in your other books.
+- Saves moves as PGN with your notes and own lines, copies positions as FEN, and opens one on Lichess if you ask it to.
 - Shows how many diagrams you have solved, and leads to the next.
 - Answers questions through an AI coach, if you connect one.
 

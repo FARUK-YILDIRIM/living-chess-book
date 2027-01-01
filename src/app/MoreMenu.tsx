@@ -24,6 +24,8 @@ export function PopoverButton(props: { label: string; ariaLabel?: string; classN
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // It is the menu's, and must not also leave what is under it.
+      event.preventDefault();
       setIsOpen(false);
       button.current?.focus();
     };

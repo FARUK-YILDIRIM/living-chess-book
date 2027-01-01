@@ -1,7 +1,7 @@
 # Privacy policy
 
 Living Chess Book, the browser extension for Chrome, Edge and Firefox, and the desktop app for Windows,
-macOS and Linux. Effective 24 December 2026.
+macOS and Linux. Effective 1 January 2027.
 
 Living Chess Book is free software that runs on your computer. It has no servers and no accounts
 of its own, and it collects nothing about you. The authors receive none of your data.
@@ -13,7 +13,8 @@ never leave it on their own:
 
 - A copy of each PDF you open, so that the library can open it again.
 - What the app read from each book, and your corrections.
-- Your notebook: notes, saved positions and practice history.
+- Your notebook: notes, with the moves you tried and what you drew on the board, saved positions and practice history.
+- How much you studied on each day, as numbers without the names of books.
 - Your settings, such as the language and the engine's options.
 - Your AI provider's API key, only if you tick **Remember my keys on this computer**. It is saved
   encrypted, but the key that unlocks it is kept on the same computer, so someone with access to
@@ -45,6 +46,9 @@ desktop app, your own plan. Nothing
 passes through the authors. What the provider does with it is set by that provider's own terms and
 privacy policy, so read them before you use one, and send a book only if you may share it this way.
 
+**Open in Lichess** is a link that you open yourself. It takes your browser to lichess.org with the position on
+the board and the side you see it from in its address, and with nothing else.
+
 ## What the app does not do
 
 - No analytics, tracking, advertising or crash reports.
@@ -56,7 +60,7 @@ privacy policy, so read them before you use one, and send a book only if you may
 
 Remove a book from the library to delete its copy, its analysis and your notes. **Forget all keys**
 in Settings deletes saved keys. Uninstalling the extension deletes everything it stored. Files you
-exported yourself, such as a backed-up notebook, stay where you saved them. For the desktop app, see
+exported yourself, such as a backed-up notebook or a PGN file, stay where you saved them. For the desktop app, see
 below.
 
 ## The desktop app

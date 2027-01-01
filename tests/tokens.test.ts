@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeWords, parseToken } from '../src/core/tokens';
+import { mergeWords, parseToken, readMove } from '../src/core/tokens';
 import type { Word } from '../src/core/types';
 
 function word(text: string, x = 0, ink = 0.2, page = 0, y = 100): Word {
@@ -198,5 +198,48 @@ describe('parseToken', () => {
     for (const text of ['bishop', '1985', 'g2-h3-e6-f7', '1-0', 'winning.', 'somethingd4']) {
       expect(parseToken(text), text).toBeNull();
     }
+  });
+});
+
+describe('moves as other books write them', () => {
+  it.each([
+    ['e2-e4', { fromFile: 'e', fromRank: '2', to: 'e4', isFull: true, capture: false }],
+    ['12.Sg1-f3', { moveNumber: 12, key: 'S', fromFile: 'g', fromRank: '1', to: 'f3', isFull: true }],
+    ['Lf1xb5+', { key: 'L', fromFile: 'f', fromRank: '1', to: 'b5', capture: true }],
+    ['Dd1:d8', { key: 'D', to: 'd8', capture: true }],
+    ['ed5', { fromFile: 'e', to: 'd5', capture: true }],
+    ['exd', { fromFile: 'e', toFile: 'd', capture: true }],
+    ['14.Nbd2N', { moveNumber: 14, key: 'N', fromFile: 'b', to: 'd2' }],
+    ['e8D', { to: 'e8', promotion: true, promotionKey: 'D' }],
+    ['e8=S', { to: 'e8', promotion: true, promotionKey: 'S' }],
+    ['e8/Q', { to: 'e8', promotion: true, promotionKey: 'Q' }],
+    ['Şf1', { key: 'Ş', to: 'f1' }],
+    ['Крf1', { key: 'Кр', to: 'f1' }],
+    ['♘f3', { key: '♘', to: 'f3' }],
+  ])('reads %s', (text, move) => {
+    expect(parseToken(text)).toMatchObject(move);
+  });
+
+  it('keeps the signs of a move by their standard numbers', () => {
+    expect(parseToken('Nf3!')).toMatchObject({ nags: [1] });
+    expect(parseToken('Qxh7+!!')).toMatchObject({ nags: [3], isCheck: true });
+    expect(parseToken('Rd1±')).toMatchObject({ nags: [16] });
+    expect(parseToken('Rd1')).not.toHaveProperty('nags');
+  });
+
+  it('knows a move that is only meant, and not played', () => {
+    expect(parseToken('△Nf5')).toMatchObject({ isIdea: true, to: 'f5' });
+  });
+
+  it('leaves a sign from another font out of the move', () => {
+    const word = { text: 'Nf3q', page: 0, ink: 0.2, box: { x0: 0, y0: 0, x1: 20, y1: 10 } };
+    expect(readMove(word)).toBeNull();
+    expect(readMove({ ...word, breaks: [3] })).toMatchObject({ key: 'N', to: 'f3' });
+  });
+
+  it('parts two moves that run together, and joins one that is cut at its hyphen', () => {
+    const at = (text: string, x: number) => ({ text, page: 0, ink: 0.2, box: { x0: x, y0: 0, x1: x + text.length * 5, y1: 10 } });
+    expect(mergeWords([at('Nf3+Kh8', 0)]).map((word) => word.text)).toEqual(['Nf3+', 'Kh8']);
+    expect(mergeWords([at('Bf8-', 0), at('g7', 24)]).map((word) => word.text)).toEqual(['Bf8-g7']);
   });
 });

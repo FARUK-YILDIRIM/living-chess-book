@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { compareBookMove, lineText, numberedLine, verdictOf, whiteShare, type BookComparison } from '../core/engineView';
+import { asNumbered } from '../core/overlay';
 import type { MoveNode } from '../core/types';
 import { formatScore, type EngineLine, type EngineScore, type LineMove } from '../core/uci';
 import { useI18n } from './I18nContext';
@@ -41,6 +42,8 @@ interface Props {
   /** In hint mode, whether the reader has asked to see the moves here. */
   isRevealed: boolean;
   onReveal: () => void;
+  /** How far the book's move numbers run ahead of the position's: see `numberOffsetAt`. */
+  numberOffset: number;
   /** The book's next move from this position, if the board is on the book's line. */
   bookMove: { san: string; uci: string } | null;
   /** The book's line up to here, for the graph. */
@@ -55,10 +58,12 @@ interface Props {
 
 /** What the engine thinks of the board's position, in words, lines, arrows and a graph. See ADR-0014. */
 export function EnginePanel(props: Props) {
-  const { engine, fen, settings, onSettings, isThreat, canShowThreat, onThreat, isRevealed, onReveal, bookMove, line, currentMoveId, onGoToMove, onPlay, onPreview, onAskCoach } = props;
+  const { engine, numberOffset, settings, onSettings, isThreat, canShowThreat, onThreat, isRevealed, onReveal, bookMove, line, currentMoveId, onGoToMove, onPlay, onPreview, onAskCoach } = props;
   const { t } = useI18n();
   const [isGraphShown, setIsGraphShown] = useState(false);
   const { status, lines } = engine;
+  // Numbered as in the book, since a position by itself does not say what move it stands at.
+  const fen = asNumbered(props.fen, numberOffset);
   const best = lines[0];
   const isHidden = settings.hints && !isRevealed;
 
@@ -84,7 +89,7 @@ export function EnginePanel(props: Props) {
       ) : (
         best && (
           <>
-            <div className="engine-head">
+            <div className={`engine-head${isThreat || isHidden ? '' : ' is-told'}`}>
               <strong className="engine-verdict">{isThreat ? <ThreatText line={best} fen={fen} /> : <VerdictText score={best.score} />}</strong>
               {!isThreat && <span className="engine-score">{formatScore(best.score)}</span>}
             </div>
@@ -119,7 +124,7 @@ export function EnginePanel(props: Props) {
           </button>
         )}
         <span className="engine-status" title={best ? t('How many moves ahead the engine has looked') : undefined}>
-          {best ? (status === 'thinking' ? t('Thinking, depth {depth}', { depth: best.depth }) : t('Depth {depth}', { depth: best.depth })) : ''}
+          {best ? (status === 'thinking' ? t('Depth {depth}…', { depth: best.depth }) : t('Depth {depth}', { depth: best.depth })) : ''}
         </span>
         <PopoverButton label="⚙" ariaLabel={t('Engine settings')} className="engine-settings-button">
           {() => <EngineSettingsMenu settings={settings} onSettings={onSettings} />}

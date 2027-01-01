@@ -1,6 +1,6 @@
 {
   "name": "living-chess-book",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Turn a chess book PDF you own into an interactive book. Runs locally.",
   "license": "GPL-3.0-or-later",
@@ -35,6 +35,7 @@
     "@anthropic-ai/sdk": "^1.5.0",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",
+    "chessops": "^0.15.2",
     "jose": "^6.2.15",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

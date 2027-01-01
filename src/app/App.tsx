@@ -1,9 +1,16 @@
 import { Chess } from 'chess.js';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { RawBook } from '../analysis/analyzeBook';
 import type { LineMove } from '../core/uci';
-import { findSavedPosition, highlightsOnPage, moveLabel, notebookToMarkdown, notedMoveIds, resolveAnchor, type Anchor, type NotebookEntry } from '../core/notebook';
+import { annotate, bookAnchor, nodeOfEntry, ownLineText, startNode, writtenBeside, type BoardPlace } from '../core/annotatedLine';
+import { roomForSmallBoard } from '../core/columns';
+import { findSavedPosition, highlightsOnPage, moveLabel, notebookToMarkdown, resolveAnchor, samePosition, type Anchor, type NotebookEntry } from '../core/notebook';
+import { movesOf, ownFen, ownLastMove, ownLineOf, playAlong, sansOf, standAt, writeAlone, type OwnLine } from '../core/ownLine';
+import { bookToPgn, lineToPgn, type PgnNames } from '../core/pgn';
+import type { PositionHit } from '../core/positions';
+import { GRADES, type Grade } from '../core/repetition';
+import type { StudyStep } from '../core/studyPlan';
 import { bookMovesFrom, chapterProgress, diagramKey, nextUnsolved, solvableDiagrams, type Chapter, type MoveJudgement } from '../core/guess';
 import { dueEntries } from '../core/repetition';
 import {
@@ -12,41 +19,62 @@ import {
   diagramFen,
   dismissReview,
   findBookLine,
-  nextMoves,
+  INITIAL_FEN,
+  isSeenFromBlack,
+  moveAt,
+  numberOffsetAt,
   placeIn,
   previousMove,
+  setDiagramSide,
+  startFenOf,
+  type BookPlace,
 } from '../core/overlay';
-import type { BookOverlay, Box, Color, MoveNode, ReviewItem, Word } from '../core/types';
+import type { BookOverlay, Box, MoveNode, ReviewItem, Word } from '../core/types';
 import { relabelCluster, type Calibration } from '../vision/classifySquares';
-import { Board } from './Board';
+import { Board, type Promotion } from './Board';
 import { AiPanel } from './AiPanel';
+import { BoardControls, BoardHead } from './BoardTools';
+import { EMPTY_BOARD, type BoardState } from './boardState';
+import { ColumnEdge } from './ColumnEdge';
 import { CoachDock } from './CoachDock';
 import { isKnownMessage } from './i18n';
 import { readSetting, useI18n, writeSetting } from './I18nContext';
+import { Icon } from './Icon';
 import { MoreMenu, PopoverButton } from './MoreMenu';
+import { MoveList } from './MoveList';
 import { NotebookPanel, type PlayedMove } from './NotebookPanel';
 import { PreparationBar } from './PreparationBar';
 import type { Progress } from './preparation';
 import { hashBytes, openPdf, readBook, readChapters, readPageText, renderCover, renderJob, readWords, runAnalysis } from './bookLoader';
+import { diagramName } from './diagramName';
 import { Library } from './Library';
+import { PositionFinder, PositionTools } from './PositionTools';
+import { SearchBox, type FoundText } from './SearchBox';
+import { PlanBar } from './StudyToday';
+import { useStudyPlan } from './useStudyPlan';
 import { SettingsDialog } from './SettingsDialog';
-import { addBook, bookTitle, canRetryAnalysis, loadBookBytes, markAnalysisRetried, loadOverlay, openedBook, lastPlaceOf, rememberPage, rememberPlace, saveOverlay } from './store';
+import { ShortcutsDialog } from './ShortcutsDialog';
+import { SmallBoard } from './SmallBoard';
+import { addBook, bookTitle, canRetryAnalysis, loadBookBytes, markAnalysisRetried, loadOverlay, openedBook, lastPlaceOf, refreshCover, rememberPage, rememberPlace, saveOverlay, storedTitle } from './store';
 import { useAiSettings } from './useAiSettings';
 import { useCoach, type CoachMoment } from './useCoach';
+import { useColumns } from './useColumns';
 import { useEngine, type EngineState } from './useEngine';
 import { useGuessMode } from './useGuessMode';
 import { useNotebook } from './useNotebook';
+import { useOwnLines } from './useOwnLines';
+import { usePageTurning } from './usePageTurning';
 import { useReviewMode, type ReviewMode } from './useReviewMode';
 import { BookMap, GuessBar, NextStep, ReviewBar } from './StudyTools';
 import { DEFAULT_ENGINE_SETTINGS, EnginePanel, EvalBar, type EngineSettings } from './EnginePanel';
 import { threatFen } from '../core/engineView';
+import { isDiagramDoubtful, liveDiagram } from '../core/pageBoard';
 import { analysisFromFile, analysisToFile, notebookFromFile, notebookToFile, readerCorrections, type ImportedAnalysis } from '../core/sharing';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
-import { PageView } from './PageView';
-import { DiagramEditPanel, DoubtBar, MoveList, PiecesPanel, ReviewPanel } from './Panels';
+import { PageView, type Noted } from './PageView';
+import { DiagramEditPanel, DoubtBar, PiecesPanel, ReviewPanel } from './Panels';
 
-const INITIAL_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const ENGINE_ON = 'chess-coach.engine-on';
 const ENGINE_SETTINGS = 'chess-coach.engine-settings';
@@ -63,13 +91,18 @@ function readEngineSettings(): EngineSettings {
 const BOARD_FLIPPED = 'chess-coach.board-flipped';
 const NOTEBOOK_HIDDEN = 'chess-coach.notebook-hidden';
 const PAGE_ZOOM = 'chess-coach.page-zoom';
+const BOARD_HIDDEN = 'chess-coach.board-hidden';
+const PAGE_BOARD = 'chess-coach.page-board';
+const BLINDFOLD = 'chess-coach.blindfold';
 /** The first shows the whole page. The others are times the width of the page's column. */
 const ZOOMS = ['fit', 1, 1.25, 1.5, 2] as const;
 
 type Tab = 'moves' | 'review' | 'pieces' | 'ai';
 
-/** From this width the notebook has a column of its own. Below it, it opens over the page. */
-const NOTEBOOK_COLUMN_QUERY = '(min-width: 1100px)';
+/** From this width there is room for the page, the board and the notebook side by side. */
+const ROOMY_QUERY = '(min-width: 1100px)';
+/** Up to this width there is no room for two of them, and they stand one above the other, as the styles have it. */
+const STACKED_QUERY = '(max-width: 760px)';
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -101,15 +134,6 @@ interface OpenBook {
   pdf: PDFDocumentProxy;
 }
 
-/** Where the board is. Exploring means the reader has left the book to try moves. */
-interface BoardState {
-  moveId: string | null;
-  diagramId: string | null;
-  exploreFen: string | null;
-  lastMove?: [string, string] | undefined;
-}
-
-const EMPTY_BOARD: BoardState = { moveId: null, diagramId: null, exploreFen: null };
 const PAGE_SAVE_DELAY_MS = 500;
 /** Doubts above this share of the moves read make AI reading worth suggesting. */
 const AI_SUGGESTION_SHARE = 0.05;
@@ -139,7 +163,8 @@ export function App() {
   const [hasSeenHint, setHasSeenHint] = useState(() => readSetting(HINT_SEEN) === 'yes');
   /** The number of moves just found, shown for a moment as the result. */
   const [foundMoves, setFoundMoves] = useState<number | null>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
+  /** Asks before a book that is still being prepared is left. `then` is what the reader wanted to do next. */
+  const [leaving, setLeaving] = useState<{ then?: () => void } | null>(null);
   const ai = useAiSettings();
   const refreshChatGpt = ai.chatGpt.refresh;
   const refreshCopilot = ai.copilot.refresh;
@@ -148,8 +173,12 @@ export function App() {
     refreshCopilot();
   }, [refreshChatGpt, refreshCopilot]);
   const notebook = useNotebook(book?.hash ?? null);
-  const isWide = useMediaQuery(NOTEBOOK_COLUMN_QUERY);
-  const [isNotebookOpen, setIsNotebookOpen] = useState(() => isWide && readSetting(NOTEBOOK_HIDDEN) !== 'yes');
+  const isWide = useMediaQuery(ROOMY_QUERY);
+  const hasColumns = !useMediaQuery(STACKED_QUERY);
+  const [isBoardOpen, setIsBoardOpen] = useState(() => readSetting(BOARD_HIDDEN) !== 'yes');
+  /** The notebook can have a column of its own. Otherwise it opens over the page. */
+  const hasRoomForNotes = isWide || (hasColumns && !isBoardOpen);
+  const [isNotebookOpen, setIsNotebookOpen] = useState(() => hasRoomForNotes && readSetting(NOTEBOOK_HIDDEN) !== 'yes');
   const [isCoachOpen, setIsCoachOpen] = useState(false);
   const isFixing = tab !== 'moves';
   /** The place being checked. */
@@ -163,6 +192,8 @@ export function App() {
     const stored = ZOOMS.findIndex((zoom) => String(zoom) === readSetting(PAGE_ZOOM));
     return stored === -1 ? 0 : stored;
   });
+  /** Whether a diagram becomes a live board on the page itself, beside showing on the board at the side. */
+  const [isPageBoardWanted, setIsPageBoardWanted] = useState(() => readSetting(PAGE_BOARD) !== 'no');
   const [isEngineWanted, setIsEngineWanted] = useState(() => readSetting(ENGINE_ON) === 'yes');
   const [engineSettings, setEngineSettingsState] = useState(readEngineSettings);
   const setEngineSettings = useCallback((next: EngineSettings) => {
@@ -172,10 +203,39 @@ export function App() {
   const [isThreat, setIsThreat] = useState(false);
   /** In hint mode, the position whose moves the reader asked to see. */
   const [revealedFen, setRevealedFen] = useState<string | null>(null);
+  /** What the reader drew on the board, for as long as it shows the same position. */
+  const [drawing, setDrawing] = useState<{ fen: string; drawn: readonly string[] } | null>(null);
+  /** Most of the board on the page is in view. */
+  const [isPageBoardSeen, setIsPageBoardSeen] = useState(true);
+  /** The reader has closed the small board. It comes back with whatever they do next at the board. */
+  const [isSmallBoardAway, setIsSmallBoardAway] = useState(false);
+  const [smallBoardX, setSmallBoardX] = useState(0);
+  const isBackWhereLeft = useRef(false);
+  useEffect(() => {
+    // Where the reader left off last time is no move they have just asked to see.
+    setIsSmallBoardAway(isBackWhereLeft.current);
+    isBackWhereLeft.current = false;
+  }, [board]);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   /** A line pointed at in the engine's panel, shown on the board without being played. */
   const [preview, setPreview] = useState<{ fen: string; lastMove: [string, string] } | null>(null);
   const [coachPrefill, setCoachPrefill] = useState<{ text: string; id: number } | null>(null);
   const [boardReset, setBoardReset] = useState(0);
+  const [isBlindfold, setIsBlindfold] = useState(() => readSetting(BLINDFOLD) === 'yes');
+  const changeBlindfold = useCallback((isOn: boolean) => {
+    setIsBlindfold(isOn);
+    writeSetting(BLINDFOLD, isOn ? 'yes' : 'no');
+  }, []);
+  /** Whether the row of things to do with the position is out, and whether it is being looked up in other books. */
+  const [isPositionOpen, setIsPositionOpen] = useState(false);
+  const [isFinding, setIsFinding] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [foundText, setFoundText] = useState<FoundText | null>(null);
+  const study = useStudyPlan();
+  /** Today's study while it is under way. It goes from book to book, so no book holds it. */
+  const [planRun, setPlanRun] = useState<{ steps: readonly StudyStep[]; at: number; solved: number } | null>(null);
+  /** The part of it to start once its book is open. */
+  const [pendingStep, setPendingStep] = useState<StudyStep | null>(null);
 
   /** Only the latest request may touch the screen. Anything older has been cancelled. */
   const request = useRef<AbortController | null>(null);
@@ -184,6 +244,8 @@ export function App() {
   pageRef.current = page;
   const bookRef = useRef<OpenBook | null>(null);
   bookRef.current = book;
+  /** Where the reader was reading when practice began, which leaving it goes back to. */
+  const placeBeforePractice = useRef<{ page: number; board: BoardState } | null>(null);
 
   const dismissHint = useCallback(() => {
     setHasSeenHint(true);
@@ -200,7 +262,10 @@ export function App() {
   const closeBook = useCallback(() => {
     request.current?.abort();
     request.current = null;
-    setIsLeaving(false);
+    setLeaving(null);
+    // Today's study goes on in another book only when it opens that one itself.
+    setPlanRun(null);
+    setPendingStep(null);
     setTab('moves');
     placeBeforeFixing.current = null;
     setFoundMoves(null);
@@ -211,10 +276,14 @@ export function App() {
     setCalibration(null);
     setError(null);
     setNotice(null);
+    setIsSearchOpen(false);
+    setFoundText(null);
+    setIsFinding(false);
+    setDrawing(null);
     const current = bookRef.current;
     if (current) {
       // The delayed save below is cancelled with the book, so this one must not wait.
-      void rememberPage(current.hash, pageRef.current).catch(() => {});
+      void rememberPage(current.hash, placeBeforePractice.current?.page ?? pageRef.current).catch(() => {});
       void current.pdf.loadingTask.destroy();
     }
     setBook(null);
@@ -256,7 +325,7 @@ export function App() {
 
   /** Opens a book from wherever `load` gets it. A known hash means it came from the library. */
   const openBook = useCallback(
-    async (load: () => Promise<{ bytes: Uint8Array; name: string; hash?: string }>, wantsAi = false) => {
+    async (load: () => Promise<{ bytes: Uint8Array; name: string; hash?: string }>, wantsAi = false, target?: { page: number; place: BookPlace }) => {
       setError(null);
       setNotice(null);
       setSuggestAi(false);
@@ -270,7 +339,8 @@ export function App() {
           void pdf.loadingTask.destroy();
           return;
         }
-        const opened: OpenBook = { name, hash, pdf };
+        // A book goes by the name it has in the library, whatever its file is called now.
+        const opened: OpenBook = { name: (await storedTitle(hash).catch(() => null)) ?? bookTitle({ name }), hash, pdf };
 
         // A book that cannot be kept can still be read, this once.
         let startPage = await openedBook(hash).catch(() => null);
@@ -278,7 +348,7 @@ export function App() {
         const lastPlace = await lastPlaceOf(hash).catch(() => null);
         if (startPage === null && !knownHash) {
           try {
-            await addBook({ hash, name, pageCount: pdf.numPages, cover: await renderCover(pdf) }, bytes);
+            await addBook({ hash, name, pageCount: pdf.numPages, ...(await renderCover(pdf)) }, bytes);
             startPage = 0;
           } catch {
             setNotice('This book could not be added to your library, so you will need to choose the file again next time.');
@@ -289,8 +359,9 @@ export function App() {
           return;
         }
 
+        void refreshCover(hash, () => renderCover(pdf)).catch(() => {});
         setBook(opened);
-        setPage(Math.min(startPage ?? 0, pdf.numPages - 1));
+        setPage(Math.min(target?.page ?? startPage ?? 0, pdf.numPages - 1));
         setBoard(EMPTY_BOARD);
         setCalibration(null);
         setRaw(null);
@@ -299,9 +370,13 @@ export function App() {
         if (controller.signal.aborted) return;
         if (stored) {
           setOverlay(stored);
-          const place = lastPlace && placeIn(stored, lastPlace);
+          const wanted = target?.place ?? lastPlace;
+          const place = wanted && placeIn(stored, wanted);
           const move = place?.moveId ? stored.moves.find((m) => m.id === place.moveId) : undefined;
-          if (place) setBoard({ ...place, exploreFen: null, lastMove: move ? lastMoveOf(stored, move) : undefined });
+          if (place) {
+            isBackWhereLeft.current = true;
+            setBoard({ ...place, own: null, lastMove: move ? lastMoveOf(stored, move) : undefined });
+          }
           setProgress(null);
           // Every diagram impossible and no moves means the reading failed. A corrected diagram
           // would not look like this, so nothing of the reader's is lost by trying once more.
@@ -319,6 +394,8 @@ export function App() {
       } catch (cause) {
         if (controller.signal.aborted) return;
         setProgress(null);
+        setPlanRun(null);
+        setPendingStep(null);
         setError(cause instanceof Error && isKnownMessage(cause.message) ? cause.message : 'This PDF could not be opened.');
       }
     },
@@ -351,12 +428,16 @@ export function App() {
   }, [openBook, t]);
 
   const openStored = useCallback(
-    (hash: string, name: string) => {
-      void openBook(async () => {
-        const bytes = await loadBookBytes(hash);
-        if (!bytes) throw new Error('The copy of this book is gone. Remove it, then open the file again.');
-        return { bytes, name, hash };
-      });
+    (hash: string, name: string, target?: { page: number; place: BookPlace }) => {
+      void openBook(
+        async () => {
+          const bytes = await loadBookBytes(hash);
+          if (!bytes) throw new Error('The copy of this book is gone. Remove it, then open the file again.');
+          return { bytes, name, hash };
+        },
+        false,
+        target,
+      );
     },
     [openBook],
   );
@@ -390,53 +471,69 @@ export function App() {
   const moveById = useCallback((id: string | null) => overlay?.moves.find((m) => m.id === id) ?? null, [overlay]);
   const currentMove = moveById(board.moveId);
 
-  const line = useMemo<MoveNode[]>(
-    () => (overlay && board.moveId ? findBookLine(overlay, board.moveId) : []),
-    [overlay, board.moveId],
-  );
+  const place = useMemo<BoardPlace>(() => ({ moveId: board.moveId, diagramId: board.diagramId, ...(board.startOf ? { startOf: board.startOf } : {}) }), [board.moveId, board.diagramId, board.startOf]);
+  /** The board's place in a line. A diagram in the middle of a game stands at the move that leads to it. */
+  const standing = useMemo(() => (overlay ? moveAt(overlay, place) : null), [overlay, place]);
+  /** It stays in sight when the board has gone back to where it starts. */
+  const lineFrom = standing?.id ?? board.startOf ?? null;
+  const line = useMemo<MoveNode[]>(() => (overlay && lineFrom ? findBookLine(overlay, lineFrom) : []), [overlay, lineFrom]);
+  const isPrintedFromBlack = useMemo(() => Boolean(overlay && isSeenFromBlack(overlay, place)), [overlay, place]);
 
-  const fen = useMemo(() => {
-    if (board.exploreFen) return board.exploreFen;
-    if (currentMove) return currentMove.fen;
-    const shown = overlay && board.diagramId ? diagramFen(overlay, board.diagramId) : null;
-    return shown ?? INITIAL_FEN;
-  }, [board, currentMove, overlay]);
+  const bookFenNow = currentMove?.fen ?? (overlay && board.diagramId ? diagramFen(overlay, board.diagramId) : null);
+  const bookFen = bookFenNow ?? INITIAL_FEN;
+  const isExploring = board.own !== null;
+  const fen = board.own ? ownFen(board.own) : bookFen;
+  const lastMove = board.own ? ownLastMove(board.own) : board.lastMove;
 
+  /** Brings the place on the board into view on the page, also where the reader had gone away from it by scrolling. */
+  const [asked, setAsked] = useState(0);
+  const askForPlace = useCallback(() => setAsked((count) => count + 1), []);
+
+  /** For a move played by hand. The page stays, as the book can print the move anywhere, also among its solutions. */
+  const followTo = useCallback((move: MoveNode) => setBoard({ moveId: move.id, diagramId: move.diagramId, own: null, lastMove: lastMoveOf(overlay, move) }), [overlay]);
   const goToMove = useCallback(
     (move: MoveNode) => {
-      setBoard({ moveId: move.id, diagramId: move.diagramId, exploreFen: null, lastMove: lastMoveOf(overlay, move) });
+      followTo(move);
       setPage(move.page);
+      askForPlace();
     },
-    [overlay],
+    [followTo, askForPlace],
   );
 
   const resetBoard = useCallback(() => setBoardReset((count) => count + 1), []);
-  const leaveExploring = useCallback(() => setBoard((b) => ({ ...b, exploreFen: null, lastMove: undefined })), []);
-  const place = useMemo(() => ({ moveId: board.moveId, diagramId: board.diagramId }), [board.moveId, board.diagramId]);
-  const bookFenNow = currentMove?.fen ?? (overlay && board.diagramId ? diagramFen(overlay, board.diagramId) : null);
+  const leaveExploring = useCallback(() => setBoard((b) => ({ ...b, own: null })), []);
   const engineRef = useRef<EngineState | null>(null);
   const judgeMove = useCallback(
     (target: string, readerUci: string, bookSan: string): Promise<MoveJudgement | null> =>
       engineRef.current ? engineRef.current.judgeMove(target, readerUci, bookSan) : Promise.resolve(null),
     [],
   );
+  const recordStudy = study.record;
   const onSolved = useCallback(
     (diagramId: string) => {
       const diagram = overlay?.diagrams.find((d) => d.id === diagramId);
-      if (diagram) notebook.markSolved(diagramKey(diagram));
+      if (!diagram || notebook.solved?.includes(diagramKey(diagram))) return;
+      notebook.markSolved(diagramKey(diagram));
+      recordStudy({ solved: 1 });
+      setPlanRun((run) => (run ? { ...run, solved: run.solved + 1 } : run));
     },
-    [overlay, notebook],
+    [overlay, notebook, recordStudy],
   );
+  const onAnswered = useCallback((wasFirstTry: boolean) => recordStudy({ asked: 1, found: wasFirstTry ? 1 : 0 }), [recordStudy]);
+  const onGraded = useCallback((grade: Grade) => recordStudy({ practised: 1, known: grade === 'again' ? 0 : 1 }), [recordStudy]);
   const anchorRef = useRef<Anchor | null>(null);
   const onMissed = useCallback(() => {
     const here = anchorRef.current;
     // The book's own position, where the move was missed, and not moves being tried or the page on screen.
     return here ? notebook.addMissed({ ...here, fen: here.bookFen, page: here.bookPage ?? here.page }) : Promise.resolve(false);
   }, [notebook]);
-  const guess = useGuessMode({ overlay, fen, bookFen: bookFenNow, isExploring: Boolean(board.exploreFen), place, goToMove, resetBoard, leaveExploring, judgeMove, onMissed, onSolved });
+  const guess = useGuessMode({ overlay, fen, bookFen: bookFenNow, isExploring, place, goToMove, resetBoard, leaveExploring, judgeMove, onMissed, onSolved, onAnswered });
   const [isPractising, setIsPractising] = useState(false);
-  // It would give away the moves being worked out.
-  const isEngineShown = Boolean(book) && isEngineWanted && !guess.isOn && !isPractising;
+  // What these are about happens at the board, so they bring it back for as long as they last.
+  const needsBoard = guess.isOn || isPractising || isFixing;
+  const isBoardShown = isBoardOpen || needsBoard;
+  // It would give away the moves being worked out. With the board's column closed there is nobody to think for.
+  const isEngineShown = Boolean(book) && isEngineWanted && isBoardShown && !guess.isOn && !isPractising;
   const threatPosition = useMemo(() => threatFen(fen), [fen]);
   const isThreatShown = isThreat && threatPosition !== null;
   const engineFen = isThreatShown ? threatPosition : fen;
@@ -458,14 +555,22 @@ export function App() {
 
   const shownLine = useMemo(() => {
     if (!guess.isOn && !isPractising) return line;
-    const index = line.findIndex((m) => m.id === board.moveId);
+    const index = line.findIndex((m) => m.id === standing?.id);
     return line.slice(0, index + 1);
-  }, [guess.isOn, isPractising, line, board.moveId]);
+  }, [guess.isOn, isPractising, line, standing]);
 
-  const playEngineLine = useCallback((moves: readonly LineMove[]) => {
-    const last = moves[moves.length - 1];
-    if (last) setBoard((b) => ({ ...b, exploreFen: last.fen, lastMove: [last.from, last.to] }));
-  }, []);
+  const ownLines = useOwnLines({
+    bookHash: book?.hash ?? null,
+    overlay: overlay ?? EMPTY_OVERLAY,
+    board,
+    setBoard,
+    bookFen,
+    page,
+    isRemembered: !isPractising,
+    followTo,
+    resetBoard,
+    keepLine: notebook.keepLine,
+  });
 
   const toggleFlip = useCallback(() => {
     setIsFlipped((flipped) => {
@@ -516,7 +621,7 @@ export function App() {
     setTab('review');
     setEditedDiagramId(diagramId);
     setPage(diagram.page);
-    setBoard({ moveId: null, diagramId, exploreFen: null });
+    setBoard({ moveId: null, diagramId, own: null });
   };
 
   /** After a save, or a move elsewhere: the reader stays where they are, to see the board it gives. */
@@ -553,57 +658,97 @@ export function App() {
     setTab('ai');
   }, [isAiChoiceReady, aiChoiceId]);
 
-  // Over the page it is only opened when asked for, as the page is what the reader came to see.
-  useEffect(() => setIsNotebookOpen(isWide && readSetting(NOTEBOOK_HIDDEN) !== 'yes'), [isWide]);
+  const setBoardShown = useCallback((isShown: boolean) => {
+    setIsBoardOpen(isShown);
+    writeSetting(BOARD_HIDDEN, isShown ? 'no' : 'yes');
+  }, []);
+
+  // Over the page it is only opened when asked for, as the page is what the reader came to see. Closing the board to
+  // see more of the page does not bring it out either, so this goes by the window alone.
+  const roomForNotes = useRef(hasRoomForNotes);
+  roomForNotes.current = hasRoomForNotes;
+  useEffect(() => setIsNotebookOpen(roomForNotes.current && readSetting(NOTEBOOK_HIDDEN) !== 'yes'), [isWide, hasColumns]);
 
   const setNotebookShown = useCallback(
     (isShown: boolean) => {
       setIsNotebookOpen(isShown);
-      if (isWide) writeSetting(NOTEBOOK_HIDDEN, isShown ? 'no' : 'yes');
+      if (hasRoomForNotes) writeSetting(NOTEBOOK_HIDDEN, isShown ? 'no' : 'yes');
     },
-    [isWide],
+    [hasRoomForNotes],
   );
 
   const toggleEngine = useCallback(() => {
-    setIsEngineWanted((wanted) => {
-      writeSetting(ENGINE_ON, wanted ? 'no' : 'yes');
-      return !wanted;
-    });
-  }, []);
+    // Asked for while the board is away, the engine comes with it.
+    const isWanted = isBoardShown ? !isEngineWanted : true;
+    setIsEngineWanted(isWanted);
+    writeSetting(ENGINE_ON, isWanted ? 'yes' : 'no');
+    if (!isBoardShown) setBoardShown(true);
+  }, [isBoardShown, isEngineWanted, setBoardShown]);
 
   const stepForward = useCallback(() => {
     if (!overlay || guess.isOn || isPractising) return;
-    const next = board.moveId
-      ? nextMoves(overlay, board.moveId)[0]
-      : overlay.moves
-          .filter((m) => m.parentId === null && m.diagramId === board.diagramId)
-          .sort((a, b) => Number(b.isMainLine) - Number(a.isMainLine))[0];
+    if (board.own) {
+      setBoard((b) => (b.own ? { ...b, own: standAt(b.own, b.own.at + 1) } : b));
+      return;
+    }
+    const first = overlay.moves.find((m) => (board.startOf ? m.id === board.startOf : m.parentId === null && m.diagramId === null && m.isMainLine));
+    const next = place.moveId || (place.diagramId && !board.startOf) ? bookMovesFrom(overlay, place)[0] : first;
     if (next) goToMove(next);
-  }, [overlay, board, goToMove, guess.isOn, isPractising]);
+  }, [overlay, board, place, goToMove, guess.isOn, isPractising]);
 
   const stepBack = useCallback(() => {
     // A card is about its own position.
     if (isPractising) return;
-    if (board.exploreFen) {
-      setBoard((b) => ({ ...b, exploreFen: null, lastMove: undefined }));
+    if (board.own) {
+      const back = standAt(board.own, board.own.at - 1);
+      const isAtBook = board.own.at === 0 || (back.at === 0 && samePosition(back.start, bookFen));
+      setBoard((b) => ({ ...b, own: isAtBook ? null : back }));
       return;
     }
-    if (!overlay || !board.moveId) return;
-    const previous = previousMove(overlay, board.moveId);
+    if (!overlay || !standing) return;
+    const previous = previousMove(overlay, standing.id);
     if (previous) goToMove(previous);
-    else setBoard((b) => ({ ...b, moveId: null, lastMove: undefined }));
-  }, [overlay, board, goToMove, isPractising]);
+    else setBoard({ moveId: null, diagramId: standing.diagramId, own: null, startOf: standing.id });
+  }, [overlay, board.own, bookFen, standing, goToMove, isPractising]);
+
+  /** To the start or the end of the line, whether it is the book's or the reader's own. */
+  const stepFar = useCallback(
+    (isForward: boolean) => {
+      if (!overlay || guess.isOn || isPractising) return;
+      if (board.own) {
+        if (isForward) setBoard((b) => (b.own ? { ...b, own: standAt(b.own, b.own.moves.length) } : b));
+        else leaveExploring();
+        return;
+      }
+      const first = line[0];
+      const last = line[line.length - 1];
+      if (isForward) {
+        if (last) goToMove(last);
+        else stepForward();
+      } else if (first) setBoard({ moveId: null, diagramId: first.diagramId, own: null, startOf: first.id });
+    },
+    [overlay, board.own, line, goToMove, stepForward, leaveExploring, guess.isOn, isPractising],
+  );
 
   /** Filled in below, where what they call is defined. */
   const shortcuts = useRef<Readonly<Record<string, () => void>>>({});
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (isSettingsOpen) return;
+      // A window or a menu that has just closed on this key has had its use of it.
+      if (event.defaultPrevented || isSettingsOpen || isShortcutsOpen || !bookRef.current) return;
+      // The browser's own search sees only the page on screen. Pressed again, it still comes.
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f' && shortcuts.current['/'] && !isSearchOpen) {
+        event.preventDefault();
+        setIsSearchOpen(true);
+        return;
+      }
       // Arrow keys belong to whatever is being typed in.
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.key === 'ArrowRight') stepForward();
       else if (event.key === 'ArrowLeft') stepBack();
+      else if (event.key === 'Home') stepFar(false);
+      else if (event.key === 'End') stepFar(true);
       else if (event.key === 'PageDown' && overlay) setPage((p) => Math.min(p + 1, overlay.pageCount - 1));
       else if (event.key === 'PageUp') setPage((p) => Math.max(p - 1, 0));
       else if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -613,25 +758,19 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [stepForward, stepBack, overlay, isSettingsOpen]);
+  }, [stepForward, stepBack, stepFar, overlay, isSettingsOpen, isShortcutsOpen, isSearchOpen]);
 
   const reviewRef = useRef<ReviewMode | null>(null);
   const tryMove = useCallback(
-    (from: string, to: string) => {
-      if (reviewRef.current?.isOn && reviewRef.current.tryMove(from, to)) return;
+    (from: string, to: string, promotion: Promotion = 'q') => {
+      if (reviewRef.current?.isOn && reviewRef.current.tryMove(from, to, promotion)) return;
       if (guess.isOn) {
-        guess.tryMove(from, to);
+        guess.tryMove(from, to, promotion);
         return;
       }
-      try {
-        const chess = new Chess(fen);
-        chess.move({ from, to, promotion: 'q' });
-        setBoard((b) => ({ ...b, exploreFen: chess.fen(), lastMove: [from, to] }));
-      } catch {
-        resetBoard();
-      }
+      ownLines.tryMove(from, to, promotion);
     },
-    [fen, guess, resetBoard],
+    [guess, ownLines],
   );
 
   const goToReview = useCallback(
@@ -641,7 +780,7 @@ export function App() {
       const move = moveById(item.targetId);
       if (move) goToMove(move);
       else if (overlay?.diagrams.some((d) => d.id === item.targetId)) {
-        setBoard({ moveId: null, diagramId: item.targetId, exploreFen: null });
+        setBoard({ moveId: null, diagramId: item.targetId, own: null });
       }
     },
     [moveById, goToMove, overlay],
@@ -706,6 +845,22 @@ export function App() {
     [book, overlay, applyAnalysis],
   );
 
+  const pgnNames = useMemo<PgnNames>(
+    () => ({
+      book: book?.name ?? '',
+      diagram: (label) => diagramName(label, t),
+      game: (number) => t('Game {number}', { number }),
+      page: (number) => t('Page {page}', { page: number }),
+    }),
+    [book, t],
+  );
+
+  const exportMoves = useCallback(() => {
+    if (!overlay || !book) return;
+    const { notes, own } = writtenBeside(overlay, notebook.entries);
+    downloadText(`${book.name}.pgn`, bookToPgn(overlay, { names: pgnNames, notes, own: { name: t('Your own line'), at: own } }), 'application/x-chess-pgn');
+  }, [overlay, book, notebook.entries, pgnNames, t]);
+
   const exportNotebook = useCallback(() => {
     if (!book) return;
     const kept = { schemaVersion: 1 as const, bookHash: book.hash, entries: notebook.entries, ...(notebook.solved ? { solved: notebook.solved } : {}) };
@@ -737,50 +892,93 @@ export function App() {
       savedPosition: t('Saved position'),
       ownMoves: t('Your own moves'),
       coach: t('Coach'),
+      marks: { important: t('Important'), question: t('Question'), idea: t('Idea') },
+      ownLine: (anchor) => ownLineText(overlay ?? EMPTY_OVERLAY, anchor),
     });
     downloadText(`${book.name}.notes.md`, markdown, 'text/markdown');
-  }, [book, notebook.entries, t]);
+  }, [book, overlay, notebook.entries, t]);
+
+  /** What the reader drew on the board, now or when they wrote about this position. */
+  const drawn = useMemo(() => {
+    if (drawing && samePosition(drawing.fen, fen)) return drawing.drawn;
+    // A plan drawn before comes back with its position, but not while it could give an answer away.
+    if (guess.isOn || isPractising) return NOTHING_DRAWN;
+    return notebook.entries.find((entry) => entry.anchor.drawn?.length && samePosition(entry.anchor.fen, fen))?.anchor.drawn ?? NOTHING_DRAWN;
+  }, [drawing, fen, guess.isOn, isPractising, notebook.entries]);
+  const onDraw = useCallback((shapes: string[]) => setDrawing({ fen, drawn: shapes }), [fen]);
+  // It is about one position. Coming back to that brings up what was kept, whatever was wiped off the board meanwhile.
+  useEffect(() => setDrawing((now) => (now && samePosition(now.fen, fen) ? now : null)), [fen]);
+  const isWorkingOut = guess.isOn || isPractising;
+  useEffect(() => {
+    if (isWorkingOut) setDrawing(null);
+  }, [isWorkingOut]);
 
   /** What the reader is looking at, which anything they write attaches to. */
   const anchor = useMemo<Anchor>(() => {
-    const bookFen = currentMove?.fen ?? (overlay && board.diagramId ? diagramFen(overlay, board.diagramId) : null);
-    return {
-      page,
-      fen: board.exploreFen ?? bookFen,
-      bookFen,
-      moveId: board.moveId,
-      diagramId: board.diagramId,
-      bookPage: currentMove?.page ?? overlay?.diagrams.find((d) => d.id === board.diagramId)?.page ?? null,
-      label: currentMove ? moveLabel(currentMove) : null,
-    };
-  }, [page, board, currentMove, overlay]);
+    const book = bookAnchor(overlay ?? EMPTY_OVERLAY, place, page);
+    const drawings = drawn.length ? { drawn } : {};
+    if (!board.own) return { ...book, ...(book.fen ? drawings : {}) };
+    // A game's start is a position of the book as well, once something has been played from it.
+    const from = book.bookFen ?? INITIAL_FEN;
+    const line = board.own.at > 0 && samePosition(board.own.start, from) ? { line: sansOf(board.own) } : {};
+    return { ...book, bookFen: from, fen: ownFen(board.own), ...line, ...drawings };
+  }, [page, board.own, place, overlay, drawn]);
 
   anchorRef.current = anchor;
 
-  const notedMoves = useMemo(() => notedMoveIds(overlay ?? EMPTY_OVERLAY, notebook.entries), [overlay, notebook.entries]);
+  const noted = useMemo(() => {
+    const places = new Map<string, Noted>();
+    // Pointing at a move shows its note, which could hold the answer.
+    if (isWorkingOut) return places;
+    for (const entry of notebook.entries) {
+      const found = nodeOfEntry(overlay ?? EMPTY_OVERLAY, entry.anchor)?.place;
+      const id = found?.moveId ?? found?.diagramId;
+      if (!id) continue;
+      const before = places.get(id);
+      const text = entry.kind === 'coach' ? '' : entry.text;
+      places.set(id, { text: [before?.text, text].filter(Boolean).join('\n'), mark: before?.mark ?? entry.mark ?? null });
+    }
+    return places;
+  }, [overlay, notebook.entries, isWorkingOut]);
   const savedHere = anchor.fen ? findSavedPosition(notebook.entries, anchor.fen) : null;
 
-  const goToEntry = useCallback(
-    (entry: NotebookEntry) => {
-      const target = resolveAnchor(overlay ?? EMPTY_OVERLAY, entry.anchor);
+  /**
+   * Goes back to where something was written, or to the first `at` of the reader's own moves there. `startOf`
+   * keeps a line in the list that has been looked at. A card in practice comes without what was drawn on it.
+   */
+  const goToAnchor = useCallback(
+    (written: Anchor, { at, startOf, isCard = false }: { at?: number; startOf?: string | undefined; isCard?: boolean } = {}) => {
+      const book = overlay ?? EMPTY_OVERLAY;
+      const target = resolveAnchor(book, written);
       if (bookRef.current) setPage(Math.min(target.page, bookRef.current.pdf.numPages - 1));
       if (!target.board) return;
-      const move = moveById(target.board.moveId);
-      setBoard({ ...target.board, lastMove: move && !target.board.exploreFen ? lastMoveOf(overlay, move) : undefined });
+      askForPlace();
+      const found = nodeOfEntry(book, written);
+      // What the book no longer has is shown as the reader's own.
+      const own = found ? found.own : ownLineOf(written);
+      const { moveId, diagramId } = target.board;
+      const move = moveById(moveId);
+      const start = startOf ?? found?.place.startOf;
+      setBoard({ moveId, diagramId, ...(start ? { startOf: start } : {}), own: own && at !== undefined ? standAt(own, at) : own, lastMove: move ? lastMoveOf(overlay, move) : undefined });
+      setDrawing(!isCard && at === undefined && written.fen && written.drawn?.length ? { fen: written.fen, drawn: written.drawn } : null);
     },
-    [overlay, moveById],
+    [overlay, moveById, askForPlace],
   );
+  const goToEntry = useCallback((entry: NotebookEntry) => goToAnchor(entry.anchor), [goToAnchor]);
+  const goToOwnMove = useCallback((entry: NotebookEntry, at: number) => goToAnchor(entry.anchor, { at }), [goToAnchor]);
+  const goToCard = useCallback((entry: NotebookEntry) => goToAnchor(entry.anchor, { isCard: true }), [goToAnchor]);
 
   const review = useReviewMode({
     overlay,
     fen,
     place,
-    isExploring: Boolean(board.exploreFen),
-    goToEntry,
+    isExploring,
+    goToEntry: goToCard,
     goToMove,
     resetBoard,
     saveReview: notebook.saveReview,
     judgeMove,
+    onGraded,
   });
   reviewRef.current = review;
   const isReviewOn = review.isOn;
@@ -796,7 +994,6 @@ export function App() {
   }, [book, boardMoveId, boardDiagramId, isReviewOn]);
 
   // Leaving practice goes back to the page being read, and not to the last card.
-  const placeBeforePractice = useRef<{ page: number; board: BoardState } | null>(null);
   const isBookOpen = Boolean(book);
   useEffect(() => {
     const before = placeBeforePractice.current;
@@ -825,17 +1022,17 @@ export function App() {
   };
 
   const getMoment = useCallback((): CoachMoment => {
-    const index = line.findIndex((m) => m.id === board.moveId);
+    const index = line.findIndex((m) => m.id === standing?.id);
     const toBookMove = (move: MoveNode) => ({ label: moveLabel(move), isDoubtful: move.confidence === 'low' });
     return {
       anchor,
-      isExploring: Boolean(board.exploreFen),
+      isExploring,
       isGuessing: guess.isOn,
       bookLine: line.slice(0, index + 1).map(toBookMove),
       // Not while the reader is working the moves out for themselves.
       bookNext: guess.isOn || isPractising ? [] : line.slice(index + 1, index + 7).map(toBookMove),
     };
-  }, [line, board, anchor, guess.isOn, isPractising]);
+  }, [line, standing, isExploring, anchor, guess.isOn, isPractising]);
 
   const getPageText = useCallback((target: number) => {
     const current = bookRef.current;
@@ -859,11 +1056,15 @@ export function App() {
     (entry: NotebookEntry, move: PlayedMove) => {
       const target = resolveAnchor(overlay ?? EMPTY_OVERLAY, entry.anchor);
       if (bookRef.current) setPage(Math.min(target.page, bookRef.current.pdf.numPages - 1));
+      // The coach's line goes on from the position asked about, so its moves can be gone through one by one.
+      const { fen: from } = entry.anchor;
+      const isFromBook = target.board !== null && target.board.exploreFen === null;
+      const start: OwnLine | null = !from ? null : isFromBook ? { start: from, moves: [], at: 0 } : (nodeOfEntry(overlay ?? EMPTY_OVERLAY, entry.anchor)?.own ?? ownLineOf(entry.anchor));
+      const moves = from ? movesOf(from, move.path) : null;
       setBoard({
         moveId: target.board?.moveId ?? null,
         diagramId: target.board?.diagramId ?? null,
-        exploreFen: move.fen,
-        lastMove: [move.from, move.to],
+        own: start && moves ? playAlong(start, moves) : { start: move.fen, moves: [], at: 0 },
       });
     },
     [overlay],
@@ -925,7 +1126,7 @@ export function App() {
   const goToNextDiagram = nextDiagram
     ? () => {
         setPage(nextDiagram.page);
-        setBoard({ moveId: null, diagramId: nextDiagram.id, exploreFen: null });
+        setBoard({ moveId: null, diagramId: nextDiagram.id, own: null });
       }
     : null;
   const solveNextDiagram = goToNextDiagram
@@ -943,16 +1144,16 @@ export function App() {
     startGuessing();
   }, [shouldStartGuessing, startGuessing]);
   // Not while the diagram is being corrected, since a save replays the lines being guessed.
-  const isDiagramSolvable = Boolean(!editedDiagramId && !guess.isOn && !review.isOn && !board.moveId && !board.exploreFen && currentDiagram && solvable.some((d) => d.id === currentDiagram.id));
+  const isDiagramSolvable = Boolean(!editedDiagramId && !guess.isOn && !review.isOn && !board.moveId && !isExploring && currentDiagram && solvable.some((d) => d.id === currentDiagram.id));
 
   // The diagram on the board comes first while it is still to be solved. Otherwise the next one is.
   const isStepHere = Boolean(isDiagramSolvable && currentDiagram && !solvedKeys.has(diagramKey(currentDiagram)));
   const stepDiagram = isStepHere ? currentDiagram : nextDiagram;
 
-  const doubtfulMove = currentMove?.confidence === 'low' && !board.exploreFen && !guess.isOn && !review.isOn && !isFixing ? currentMove : null;
+  const doubtfulMove = currentMove?.confidence === 'low' && !isExploring && !guess.isOn && !review.isOn && !isFixing ? currentMove : null;
   const doubtItem = doubtfulMove ? overlay?.review.find((item) => item.targetId === doubtfulMove.id) : undefined;
   // A book can print one move in several lines, which is one choice for the reader.
-  const choices = overlay && !board.exploreFen && !guess.isOn && !review.isOn
+  const choices = overlay && !isExploring && !guess.isOn && !review.isOn
     ? bookMovesFrom(overlay, place).filter((move, index, all) => all.findIndex((other) => other.san === move.san) === index)
     : [];
 
@@ -965,7 +1166,7 @@ export function App() {
   }, [savedHere, notebook, anchor, showNotebook]);
 
   // The engine's view, drawn on the board and offered to the coach.
-  const bookNext = overlay && !board.exploreFen && !isThreatShown ? bookMovesFrom(overlay, place)[0] : undefined;
+  const bookNext = overlay && !isExploring && !isThreatShown ? bookMovesFrom(overlay, place)[0] : undefined;
   const bookMoveForEngine = useMemo(() => {
     if (!bookNext) return null;
     try {
@@ -984,10 +1185,124 @@ export function App() {
       return [{ orig: first.from as Key, dest: first.to as Key, brush: found.rank === 1 ? (isThreatShown ? 'red' : 'green') : 'paleBlue' }];
     });
   }, [isEngineShown, engineSettings, preview, isRevealed, engine.lines, isThreatShown]);
+  // The printed drawing stays in sight while the reading is being checked against it.
+  const liveDiagramId = useMemo(
+    () => (isPageBoardWanted && overlay && !isFixing && !isPractising ? (liveDiagram(overlay, place, page)?.id ?? null) : null),
+    [isPageBoardWanted, overlay, isFixing, isPractising, place, page],
+  );
+  /** Where the book does not say whose move it is, and no moves tell either. The reader then can. */
+  const isSideOpen = Boolean(currentDiagram && !board.moveId && !isExploring && !guess.isOn && !review.isOn && (currentDiagram.sideToMove === null || currentDiagram.sideFrom === 'reader') && choices.length === 0);
+  const switchSide =
+    isSideOpen && overlay && currentDiagram
+      ? () => update(setDiagramSide(overlay, currentDiagram.id, fen.split(' ')[1] === 'b' ? 'w' : 'b'))
+      : null;
+
+  const goToPlace = (hit: { page: number; place: BookPlace }) => {
+    const move = moveById(hit.place.moveId);
+    if (move) goToMove(move);
+    else {
+      setPage(hit.page);
+      if (hit.place.diagramId) showDiagram(hit.place.diagramId);
+    }
+  };
+  const openElsewhere = (hash: string, name: string, hit: PositionHit) => {
+    const open = () => openStored(hash, name, { page: hit.page, place: hit.place });
+    if (isPreparing) {
+      setLeaving({ then: open });
+      return;
+    }
+    closeBook();
+    open();
+  };
+
+  // Words found are marked until the reader turns to another page.
+  const foundPage = foundText?.page;
+  useEffect(() => {
+    if (foundPage !== undefined && foundPage !== page) setFoundText(null);
+  }, [foundPage, page]);
+
+  const beginStep = (steps: readonly StudyStep[], at: number) => {
+    const step = steps[at];
+    if (!step) {
+      setPlanRun(null);
+      setNotice(t('That is all for today. Well done.'));
+      return;
+    }
+    const isHere = bookRef.current?.hash === step.hash;
+    const before = placeBeforePractice.current;
+    if (isHere && before) {
+      // New diagrams go on from the page being read, and not from the last card of the practice before them.
+      placeBeforePractice.current = null;
+      setPage(before.page);
+      setBoard(before.board);
+    }
+    // Practice that has come to its end is still on the screen, and leaving it moves the page.
+    review.stop();
+    if (bookRef.current && !isHere) closeBook();
+    setPlanRun({ steps, at, solved: 0 });
+    setPendingStep(step);
+    if (!isHere) openStored(step.hash, step.name);
+  };
+  const isStepReady = Boolean(pendingStep && book?.hash === pendingStep.hash && overlay && !progress && notebook.isLoaded && !review.isOn);
+  useEffect(() => {
+    if (!isStepReady || !pendingStep) return;
+    setPendingStep(null);
+    if (pendingStep.kind === 'solve') solveNextDiagram?.();
+    else if (dueNow.length) startPractice();
+    // Only once its book is there, and not with every change of the book.
+  }, [isStepReady]);
+  const planStep = planRun?.steps[planRun.at];
+  const isStepDone = Boolean(
+    planRun && planStep && !pendingStep && book?.hash === planStep.hash && (planStep.kind === 'practice' ? review.isFinished || (!review.isOn && dueNow.length === 0) : planRun.solved >= planStep.count || !nextDiagram),
+  );
+
+  const guessNote = !guess.isOn
+    ? null
+    : guess.feedback === 'right'
+      ? t('Right.')
+      : guess.feedback === 'wrong' || guess.feedback === 'side-line'
+        ? t("Not the book's move")
+        : guess.feedback === 'end'
+          ? t('That is the end of this line.')
+          : null;
+  const editedDiagram = overlay?.diagrams.find((d) => d.id === editedDiagramId);
+  const isEditedDoubtful = Boolean(overlay && editedDiagram && isDiagramDoubtful(overlay, editedDiagram));
+  const showDiagram = (id: string) => {
+    const diagram = overlay?.diagrams.find((d) => d.id === id);
+    // A board over the drawing would hide the only sign of a misread piece, so that is put right first. In a
+    // narrow window the editor would lie over the page itself.
+    if (isWide && isPageBoardWanted && overlay && diagram && !guess.isOn && !isFixing && isDiagramDoubtful(overlay, diagram)) fixDiagram(id);
+    else {
+      const before = overlay && diagram ? moveAt(overlay, { moveId: null, diagramId: id }) : null;
+      setBoard({ moveId: null, diagramId: id, own: null, lastMove: before ? lastMoveOf(overlay, before) : undefined });
+    }
+  };
   const previewLine = useCallback((moves: readonly LineMove[] | null) => {
     const last = moves?.[moves.length - 1];
     setPreview(last ? { fen: last.fen, lastMove: [last.from, last.to] } : null);
   }, []);
+  const openNote = useCallback(
+    (entry: NotebookEntry) => {
+      goToEntry(entry);
+      notebook.showEntry(entry.id);
+      showNotebook();
+    },
+    [goToEntry, notebook.showEntry, showNotebook],
+  );
+  /** Going through what a search has found must not cover the page with the notebook. */
+  const findNote = useCallback(
+    (entry: NotebookEntry) => {
+      if (hasRoomForNotes || isNotebookOpen) openNote(entry);
+      else goToEntry(entry);
+    },
+    [hasRoomForNotes, isNotebookOpen, openNote, goToEntry],
+  );
+  const toggleNotebook = () => (isFixing ? showNotebook() : setNotebookShown(!isNotebookOpen));
+  const viewToggles = useRef<HTMLSpanElement>(null);
+  const closeNotebook = () => {
+    setNotebookShown(false);
+    viewToggles.current?.querySelector<HTMLElement>('button:last-child')?.focus();
+  };
   const askCoach = useCallback((text: string) => {
     setIsCoachOpen(true);
     setCoachPrefill({ text, id: Date.now() });
@@ -995,15 +1310,31 @@ export function App() {
 
   shortcuts.current = {
     f: toggleFlip,
+    b: () => changeBlindfold(!isBlindfold),
+    // Neither guessing nor practice has a place for what is found, which would give the moves away.
+    ...(overlay && !guess.isOn && !review.isOn ? { '/': () => setIsSearchOpen(true) } : {}),
+    '?': () => setIsShortcutsOpen(true),
+    ...(review.isOn
+      ? Object.fromEntries(GRADES.map((grade, i) => [String(i + 1), () => review.canGrade && void review.grade(grade)]))
+      : choices.length > 1
+        ? Object.fromEntries(choices.slice(0, 9).map((move, i) => [String(i + 1), () => goToMove(move)]))
+        : {}),
+    m: toggleNotebook,
+    '+': () => changeZoom(1),
+    '=': () => changeZoom(1),
+    '-': () => changeZoom(-1),
+    ...(needsBoard ? {} : { t: () => setBoardShown(!isBoardOpen) }),
     n: () => {
       showNotebook();
       notebook.focusComposer();
     },
     // A menu that is open takes Escape first.
-    ...(isFixing
+    ...(isFixing || isExploring
       ? {
           escape: () => {
-            if (!document.querySelector('.more-list')) closeFixing();
+            if (document.querySelector('.more-list')) return;
+            if (isFixing) closeFixing();
+            else leaveExploring();
           },
         }
       : {}),
@@ -1019,6 +1350,30 @@ export function App() {
     ...(review.isOn || !overlay ? {} : { g: guess.isOn ? guess.stop : guess.start }),
   };
 
+  const annotated = useMemo(
+    () => (overlay && !guess.isOn && !isPractising ? annotate(overlay, line, place, notebook.entries, ownLines.trials) : null),
+    [overlay, guess.isOn, isPractising, line, place, notebook.entries, ownLines.trials],
+  );
+  const numberOffset = overlay ? numberOffsetAt(overlay, place) : 0;
+  // A card in practice has its own page.
+  const turning = usePageTurning(page, book?.pdf.numPages ?? 0, !review.isOn, setPage);
+  const hasNotes = isNotebookOpen || isFixing;
+  const hasNotesColumn = hasNotes && (isWide || (hasColumns && !isBoardShown));
+  const columns = useColumns({ board: isBoardShown && hasColumns, notes: hasNotesColumn });
+  const placeName = currentMove ? moveLabel(currentMove) : currentDiagram ? diagramName(currentDiagram.label, t) : board.startOf ? t('Start of the game') : null;
+  const placePage = anchor.bookPage;
+  const lastOwn = board.own?.moves[board.own.at - 1];
+  const orientation = isFlipped !== isPrintedFromBlack ? 'black' : 'white';
+  const hasPlace = Boolean(overlay && (board.moveId || board.diagramId || board.startOf || isExploring));
+  const canShowSmallBoard = hasPlace && !isBoardShown && !isSmallBoardAway;
+  const isSmallBoardShown = canShowSmallBoard && !(liveDiagramId && isPageBoardSeen);
+  /**
+   * Once the small board has come out, the page keeps clear of it for as long as it can come again. It comes and
+   * goes with the diagrams in view as the page is scrolled, and the page must not move sideways each time.
+   */
+  const [hasRoomBesides, setHasRoomBesides] = useState(false);
+  useEffect(() => setHasRoomBesides((has) => canShowSmallBoard && (has || isSmallBoardShown)), [canShowSmallBoard, isSmallBoardShown]);
+
   // Always the first child below, so that a book opening behind it does not reset what is typed.
   const settingsDialog = isSettingsOpen && ai.isLoaded && <SettingsDialog ai={ai} onClose={() => setIsSettingsOpen(false)} />;
 
@@ -1032,7 +1387,9 @@ export function App() {
           isBusy={Boolean(progress)}
           onFile={openFile}
           aiDestination={ai.resolved.config ? ai.resolved.destination : null}
-          onOpen={openStored}
+          onOpen={(hash, name) => openStored(hash, name)}
+          plan={study}
+          onStudy={(steps) => beginStep(steps, 0)}
           onSample={openSample}
           onSettings={() => setIsSettingsOpen(true)}
         />
@@ -1043,12 +1400,20 @@ export function App() {
   return (
     <>
       {settingsDialog}
+      {isShortcutsOpen && <ShortcutsDialog onClose={() => setIsShortcutsOpen(false)} />}
     <div className="app">
       <header className="bar">
-        <button type="button" className="quiet" onClick={() => (isPreparing ? setIsLeaving(true) : closeBook())}>
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => {
+            if (isPreparing) setLeaving({});
+            else closeBook();
+          }}
+        >
           ‹ {t('Library')}
         </button>
-        <h1 title={book.name}>{bookTitle(book.name)}</h1>
+        <h1 title={book.name}>{book.name}</h1>
         <nav className="pager" aria-label={t('Pages')}>
           <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label={t('Previous page')}>
             ‹
@@ -1063,6 +1428,10 @@ export function App() {
               onChange={(event) => {
                 const value = Number(event.target.value) - 1;
                 if (value >= 0 && value < book.pdf.numPages) setPage(value);
+              }}
+              // The page is there already, and the keys go back to the pieces.
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
               }}
             />{' '}
             {t('of {total}', { total: book.pdf.numPages })}
@@ -1087,6 +1456,26 @@ export function App() {
             </button>
           </span>
         </nav>
+        {overlay && !review.isOn && !guess.isOn && (
+          <SearchBox
+            key={book.hash}
+            overlay={overlay}
+            isOpen={isSearchOpen}
+            onOpenChange={setIsSearchOpen}
+            getWords={getWords}
+            onMove={goToMove}
+            onDiagram={(diagram) => {
+              setPage(diagram.page);
+              showDiagram(diagram.id);
+            }}
+            onText={(found) => {
+              setPage(found.page);
+              setFoundText(found);
+            }}
+            entries={notebook.entries}
+            onNote={findNote}
+          />
+        )}
         {overlay && solvable.length > 0 && (
           <PopoverButton label={t('Contents')}>
             {(close) => (
@@ -1121,116 +1510,77 @@ export function App() {
             </button>
           )
         )}
-        <button
-          type="button"
-          className={`quiet${isNotebookOpen && !isFixing ? ' on' : ''}`}
-          aria-pressed={isNotebookOpen && !isFixing}
-          onClick={() => (isFixing ? showNotebook() : setNotebookShown(!isNotebookOpen))}
-          title={`${t('Show or hide the notebook beside the page')} (N)`}
-        >
-          {t('Notebook ({count})', { count: notebook.entries.length })}
-        </button>
+        <span className="view-toggles" role="group" aria-label={t('The screen')} ref={viewToggles}>
+          <button type="button" aria-pressed={isBoardShown} disabled={needsBoard} onClick={() => setBoardShown(!isBoardOpen)} title={`${t('Show or hide the board beside the page')} (T)`}>
+            <Icon name="board" size={15} />
+            <span>{t('Board')}</span>
+          </button>
+          <button type="button" aria-pressed={isNotebookOpen && !isFixing} onClick={toggleNotebook} title={`${t('Show or hide the notebook beside the page')} (M)`}>
+            <Icon name="notes" size={15} />
+            <span>{t('Notebook ({count})', { count: notebook.entries.length })}</span>
+          </button>
+        </span>
         <MoreMenu>
-          {(close) => (
-            <>
+          {(close) => {
+            const item = (label: string, onClick: () => void, extra: { disabled?: boolean; title?: string; isOn?: boolean } = {}) => (
               <button
                 type="button"
-                className="quiet"
+                className={`quiet${extra.isOn ? ' on' : ''}`}
+                aria-pressed={extra.isOn}
+                disabled={extra.disabled}
+                title={extra.title}
                 onClick={() => {
-                  setIsSettingsOpen(true);
+                  onClick();
                   close();
                 }}
               >
-                {t('Settings')}
+                {label}
               </button>
-              {overlay && (
-                <button
-                  type="button"
-                  className={`quiet${isFixing ? ' on' : ''}`}
-                  aria-pressed={isFixing}
-                  disabled={review.isOn}
-                  title={t('Go over what the app was unsure of when it read this book')}
-                  onClick={() => {
-                    if (isFixing) closeFixing();
-                    else openFixing();
-                    close();
-                  }}
-                >
-                  {t('Fix the reading ({count})', { count: overlay.review.length })}
-                </button>
-              )}
-              <label className="toggle">
-                <input type="checkbox" checked={showSideLines} onChange={(e) => setShowSideLines(e.target.checked)} /> {t('Show side lines')}
-              </label>
-              <button
-                type="button"
-                className="quiet"
-                disabled={!overlay}
-                onClick={() => {
-                  exportAnalysis();
-                  close();
-                }}
-              >
-                {t('Export the analysis')}
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                disabled={Boolean(progress) || review.isOn}
-                onClick={() => {
-                  analysisInput.current?.click();
-                  close();
-                }}
-              >
-                {t('Import an analysis…')}
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                disabled={!notebook.entries.length}
-                onClick={() => {
-                  exportNotebook();
-                  close();
-                }}
-              >
-                {t('Back up the notebook')}
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => {
-                  notebookInput.current?.click();
-                  close();
-                }}
-              >
-                {t('Restore a notebook…')}
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                disabled={!notebook.entries.length}
-                onClick={() => {
-                  exportNotes();
-                  close();
-                }}
-              >
-                {t('Export notes')}
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                disabled={Boolean(progress) || review.isOn}
-                onClick={() => {
-                  setPendingReplace(() => () => void analyze(book, undefined, raw ?? undefined));
-                  close();
-                }}
-              >
-                {t('Analyze again')}
-              </button>
-              <p className="more-note">{t('An analysis or notebook file fits only the very PDF it was made from, and holds no text of the book.')}</p>
-              <p className="more-note">{t('Keys: N note, C coach, S save, F flip, E engine, G guess')}</p>
-            </>
-          )}
+            );
+            return (
+              <>
+                {item(t('Settings'), () => setIsSettingsOpen(true))}
+                {item(`${t('Keyboard shortcuts')} (?)`, () => setIsShortcutsOpen(true))}
+                {overlay &&
+                  item(t('Fix the reading ({count})', { count: overlay.review.length }), isFixing ? closeFixing : openFixing, {
+                    isOn: isFixing,
+                    disabled: review.isOn,
+                    title: t('Go over what the app was unsure of when it read this book'),
+                  })}
+
+                <h3>{t('On the page')}</h3>
+                <label className="toggle">
+                  <input type="checkbox" checked={showSideLines} onChange={(e) => setShowSideLines(e.target.checked)} /> {t('Show side lines')}
+                </label>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={isPageBoardWanted}
+                    onChange={(e) => {
+                      setIsPageBoardWanted(e.target.checked);
+                      writeSetting(PAGE_BOARD, e.target.checked ? 'yes' : 'no');
+                    }}
+                  />{' '}
+                  {t('Play on the diagrams of the page')}
+                </label>
+
+                <h3>{t('Take with you')}</h3>
+                {item(t('Export the moves as PGN'), exportMoves, {
+                  disabled: !overlay?.moves.length,
+                  title: t('Every line of the book, with your notes and your own lines at its moves. The words of the book are not in it.'),
+                })}
+                {item(t('Export notes'), exportNotes, { disabled: !notebook.entries.length })}
+
+                <h3>{t('Back up and share')}</h3>
+                {item(t('Back up the notebook'), exportNotebook, { disabled: !notebook.entries.length })}
+                {item(t('Restore a notebook…'), () => notebookInput.current?.click())}
+                {item(t('Export the analysis'), exportAnalysis, { disabled: !overlay })}
+                {item(t('Import an analysis…'), () => analysisInput.current?.click(), { disabled: Boolean(progress) || review.isOn })}
+                {item(t('Analyze again'), () => setPendingReplace(() => () => void analyze(book, undefined, raw ?? undefined)), { disabled: Boolean(progress) || review.isOn })}
+                <p className="more-note">{t('An analysis or notebook file fits only the very PDF it was made from, and holds no text of the book.')}</p>
+              </>
+            );
+          }}
         </MoreMenu>
       </header>
 
@@ -1260,6 +1610,8 @@ export function App() {
 
       {progress && progress.stage !== 'opening' && <PreparationBar progress={progress} />}
 
+      {planRun && planStep && <PlanBar steps={planRun.steps} at={planRun.at} solved={planRun.solved} isStepDone={isStepDone} onNext={() => beginStep(planRun.steps, planRun.at + 1)} onStop={() => setPlanRun(null)} />}
+
       {suggestAi && !progress && overlay && overlay.review.length > overlay.moves.length * AI_SUGGESTION_SHARE && (
         <div className="first-hint" role="status">
           <span>{t('The app is unsure of many places in this book, as happens with scanned books. AI reading can make it more accurate.')}</span>
@@ -1279,13 +1631,19 @@ export function App() {
         </div>
       )}
 
-      {isLeaving && isPreparing && (
+      {leaving && isPreparing && (
         <div className="confirm" role="alertdialog" aria-label={t('Leave the book')}>
           <span>{t('Preparing this book will stop, and start over next time.')}</span>
-          <button type="button" onClick={closeBook}>
+          <button
+            type="button"
+            onClick={() => {
+              closeBook();
+              leaving.then?.();
+            }}
+          >
             {t('Leave the book')}
           </button>
-          <button type="button" className="quiet" autoFocus onClick={() => setIsLeaving(false)}>
+          <button type="button" className="quiet" autoFocus onClick={() => setLeaving(null)}>
             {t('Stay here')}
           </button>
         </div>
@@ -1327,7 +1685,11 @@ export function App() {
 
       {pendingReplace && (
         <div className="confirm" role="alertdialog" aria-label={t('Analyze again')}>
-          <span>{t('A new analysis replaces your corrections to this book. Your notes stay.')}</span>
+          <span>
+            {overlay?.moves.some((move) => move.source === 'llm')
+              ? t('A new analysis replaces your corrections to this book, and the lines an AI has read again. Your notes stay.')
+              : t('A new analysis replaces your corrections to this book. Your notes stay.')}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -1344,9 +1706,12 @@ export function App() {
         </div>
       )}
 
-      <main className={`reader${isNotebookOpen || isFixing ? ' notebook-open' : ''}${(isNotebookOpen || isFixing) && isWide ? ' with-notebook' : ''}`}>
+      <main
+        className={`reader${isBoardShown ? ' with-board' : ''}${hasNotes ? ' notebook-open' : ''}${hasNotesColumn ? ' with-notebook' : ''}`}
+        style={{ '--board-width': `${columns.widths.board}px`, '--notes-width': `${columns.widths.notes}px` } as CSSProperties}
+      >
         <div className="page-area">
-        <section className="left" aria-label={t('Book page')}>
+        <section className="left" aria-label={t('Book page')} ref={turning.room} onWheel={turning.onWheel}>
           <PageView
             pdf={book.pdf}
             overlay={overlay ?? EMPTY_OVERLAY}
@@ -1354,7 +1719,7 @@ export function App() {
             currentMoveId={board.moveId}
             currentDiagramId={board.diagramId}
             showSideLines={showSideLines}
-            notedMoveIds={notedMoves}
+            noted={noted}
             hiddenMoveIds={guess.hidden}
             highlights={highlightsOnPage(notebook.entries, page)}
             isCovered={review.coversPage || Boolean(guess.cover && page > guess.cover.page)}
@@ -1363,7 +1728,10 @@ export function App() {
             solvableDiagramId={isDiagramSolvable ? board.diagramId : null}
             onSolve={guess.start}
             markedBox={tab === 'review' && !editedDiagramId && reviewMark?.page === page ? reviewMark.box : null}
+            foundBoxes={foundText?.page === page ? foundText.boxes : NO_BOXES}
+            asked={asked}
             zoom={ZOOMS[zoomStep] ?? 'fit'}
+            besides={hasRoomBesides && hasColumns ? roomForSmallBoard(smallBoardX) : 0}
             onSelectionNote={onSelectionNote}
             onSelectionExplain={onSelectionExplain}
             onMove={(id) => {
@@ -1372,9 +1740,53 @@ export function App() {
               // The hint has done its work once a reader has found the moves.
               dismissHint();
             }}
-            onDiagram={(id) => setBoard({ moveId: null, diagramId: id, exploreFen: null })}
+            onDiagram={showDiagram}
+            liveBoard={
+              liveDiagramId
+                ? {
+                    diagramId: liveDiagramId,
+                    fen: preview?.fen ?? fen,
+                    lastMove: preview?.lastMove ?? lastMove,
+                    arrows: engineArrows,
+                    drawn: preview ? NOTHING_DRAWN : drawn,
+                    onDraw,
+                    onSeen: setIsPageBoardSeen,
+                    resetKey: boardReset,
+                    isPreview: Boolean(preview),
+                    onUserMove: tryMove,
+                    onStepBack: stepBack,
+                    onStepForward: stepForward,
+                    canStep: !guess.isOn,
+                    note: guessNote,
+                    isFromBlack: Boolean(overlay?.diagrams.find((d) => d.id === liveDiagramId)?.fromBlack),
+                    isBlindfold,
+                    onSwitchSide: switchSide,
+                  }
+                : null
+            }
           />
         </section>
+        {isSmallBoardShown && (
+          <SmallBoard
+            name={placeName}
+            ownMove={lastOwn ? writeAlone(lastOwn, numberOffset) : null}
+            fen={fen}
+            lastMove={lastMove}
+            orientation={orientation}
+            arrows={NO_ARROWS}
+            drawn={drawn}
+            onDraw={onDraw}
+            resetKey={boardReset}
+            isBlindfold={isBlindfold}
+            onUserMove={tryMove}
+            onStepBack={stepBack}
+            onStepForward={stepForward}
+            onBackToBook={isExploring ? leaveExploring : null}
+            onOpen={() => setBoardShown(true)}
+            onClose={() => setIsSmallBoardAway(true)}
+            onPlaced={setSmallBoardX}
+          />
+        )}
         {/* Over the page, because its moves play on the board and must leave that in view. */}
         {!review.isOn && (
           <CoachDock
@@ -1393,76 +1805,114 @@ export function App() {
         )}
         </div>
 
+        {isBoardShown && (
         <aside className="right" aria-label={t('Board and tools')}>
+          <div className="board-side">
+          <BoardHead
+            name={placeName}
+            page={review.isOn ? null : placePage}
+            isPageAway={placePage !== null && placePage !== page}
+            isWhiteToMove={fen.split(' ')[1] !== 'b'}
+            onSwitchSide={switchSide}
+            onGoToPage={() => {
+              if (placePage === null) return;
+              setPage(placePage);
+              askForPlace();
+            }}
+            onBackToBook={isExploring && !review.isOn ? leaveExploring : null}
+            onClose={
+              needsBoard
+                ? null
+                : () => {
+                    setBoardShown(false);
+                    // The button pressed goes with the board, and the one that brings it back is where to go on from.
+                    viewToggles.current?.querySelector('button')?.focus();
+                  }
+            }
+          />
           <Board
             fen={preview?.fen ?? fen}
-            lastMove={preview?.lastMove ?? board.lastMove}
+            lastMove={preview?.lastMove ?? lastMove}
             onUserMove={tryMove}
             resetKey={boardReset}
-            orientation={isFlipped ? 'black' : 'white'}
+            orientation={orientation}
             arrows={engineArrows}
+            drawn={preview ? NOTHING_DRAWN : drawn}
+            onDraw={onDraw}
             isPreview={Boolean(preview)}
+            isBlindfold={isBlindfold}
           />
           {isEngineShown && !isThreatShown && <EvalBar score={engine.lines[0]?.score ?? null} />}
-
-          <div className="controls">
-            <button type="button" onClick={stepBack} aria-label={t('Previous move')} title={t('Left arrow key')}>
-              ←
-            </button>
-            <button type="button" onClick={stepForward} aria-label={t('Next move')} title={t('Right arrow key')}>
-              →
-            </button>
-            <button type="button" onClick={toggleFlip} aria-label={t('Flip the board')} title={`${t('Flip the board')} (F)`} aria-pressed={isFlipped}>
-              ⇅
-            </button>
-            {board.exploreFen ? (
-              <button type="button" className="back-to-book" onClick={() => setBoard((b) => ({ ...b, exploreFen: null, lastMove: undefined }))}>
-                {t('Back to the book')}
-              </button>
-            ) : (
-              <span className="turn" title={fen.split(' ')[1] === 'w' ? t('White to move') : t('Black to move')}>
-                <span className={`turn-dot ${fen.split(' ')[1] === 'w' ? 'white' : 'black'}`} aria-hidden="true" />
-                {fen.split(' ')[1] === 'w' ? t('White') : t('Black')}
-              </span>
-            )}
-            <span className="controls-gap" />
-            <button
-              type="button"
-              className={savedHere ? 'saved' : ''}
-              disabled={!anchor.fen}
-              aria-label={savedHere ? t('Saved position') : t('Save position')}
-              title={anchor.fen ? `${savedHere ? t('Saved position') : t('Save position')} (S)` : t('Click a move or diagram first, or try a move on the board.')}
-              onClick={onSavePosition}
-            >
-              {savedHere ? `★ ${t('Saved')}` : `☆ ${t('Save')}`}
-            </button>
-            {!review.isOn && (
-              <div className="controls-study">
-                <button type="button" aria-pressed={isEngineWanted && !guess.isOn} disabled={guess.isOn} onClick={toggleEngine} title={`${t('A chess engine that runs on this computer')} (E)`}>
-                  {t('Engine')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={guess.isOn}
-                  disabled={!overlay}
-                  onClick={guess.isOn ? guess.stop : guess.start}
-                  title={`${t("Find the book's moves yourself, with those still to come covered on the page")} (G)`}
-                >
-                  {guess.isOn ? t('Stop guessing') : t('Guess the move')}
-                </button>
-              </div>
-            )}
           </div>
 
+          <div className="board-rest">
+          <BoardControls
+            onFirst={() => stepFar(false)}
+            onBack={stepBack}
+            onForward={stepForward}
+            onLast={() => stepFar(true)}
+            isFlipped={isFlipped}
+            onFlip={toggleFlip}
+            study={
+              review.isOn
+                ? null
+                : {
+                    isEngineOn: isEngineWanted && !guess.isOn,
+                    canUseEngine: !guess.isOn,
+                    onEngine: toggleEngine,
+                    isGuessing: guess.isOn,
+                    canGuess: Boolean(overlay),
+                    onGuess: guess.isOn ? guess.stop : guess.start,
+                    isMoreOpen: isPositionOpen,
+                    onMore: () => setIsPositionOpen(!isPositionOpen),
+                  }
+            }
+            isSaved={Boolean(savedHere)}
+            canSave={Boolean(anchor.fen)}
+            onSave={onSavePosition}
+          />
+
+          {/* The notebook says so itself while it is open. */}
+          {notebook.problem && !(isNotebookOpen && !isFixing) && (
+            <p className="fix-problem" role="alert">
+              {t(notebook.problem)}
+            </p>
+          )}
+          {isPositionOpen && !review.isOn && (
+            <PositionTools
+              fen={fen}
+              isFromBlack={isFlipped !== isPrintedFromBlack}
+              getPgn={
+                overlay && line.length > 0 && !guess.isOn
+                  ? () => {
+                      // With the line being tried, as that is what is on the board.
+                      const tried = board.own?.moves.length && anchor.line ? [{ anchor: { ...anchor, fen: board.own.moves[board.own.moves.length - 1]!.fen, line: board.own.moves.map((move) => move.san) } }] : [];
+                      return lineToPgn(overlay, line, { names: pgnNames, own: { name: t('Your own line'), at: writtenBeside(overlay, [], tried).own } });
+                    }
+                  : null
+              }
+              isBlindfold={isBlindfold}
+              onBlindfold={changeBlindfold}
+              isFinding={isFinding}
+              canFind={!guess.isOn}
+              onFinding={setIsFinding}
+            />
+          )}
+          {isBlindfold && <p className="hint blindfold-note">{t('The pieces are hidden. Play by clicking the squares. B brings them back.')}</p>}
+          {/* It shows what is played from here, which is what the reader is working out while guessing. */}
+          {isFinding && overlay && !guess.isOn && !review.isOn && (
+            <PositionFinder overlay={overlay} bookHash={book.hash} fen={fen} place={isExploring ? NOWHERE : { moveId: standing?.id ?? null, diagramId: board.diagramId }} onGoTo={goToPlace} onOpenBook={openElsewhere} onClose={() => setIsFinding(false)} />
+          )}
+
           {/* Only at the diagram itself, where the board can be compared with the page. */}
-          {overlay && board.diagramId && !board.moveId && !board.exploreFen && !guess.isOn && !review.isOn && editedDiagramId !== board.diagramId && (
+          {overlay && board.diagramId && !board.moveId && !isExploring && !guess.isOn && !review.isOn && editedDiagramId !== board.diagramId && (
             <button
               type="button"
               className="quiet fix-diagram"
               title={t('Correct the pieces or the side to move, if the board does not match the page')}
               onClick={() => board.diagramId && fixDiagram(board.diagramId)}
             >
-              <PencilIcon />
+              <Icon name="pencil" size={15} />
               {t('Fix this diagram')}
             </button>
           )}
@@ -1492,12 +1942,13 @@ export function App() {
               onReveal={() => setRevealedFen(fen)}
               bookMove={bookMoveForEngine}
               line={line}
-              currentMoveId={board.moveId}
+              currentMoveId={standing?.id ?? null}
               onGoToMove={goToMove}
+              numberOffset={numberOffset}
               onPlay={(moves) => {
                 // What follows is a position of its own, and no longer the other side's threat.
                 setIsThreat(false);
-                playEngineLine(moves);
+                ownLines.play(moves, isThreatShown ? engineFen : undefined);
               }}
               onPreview={previewLine}
               onAskCoach={askCoach}
@@ -1509,17 +1960,29 @@ export function App() {
           <div className="panel">
             {(shownLine.length > 0 || !guess.isOn) && (
               <MoveList
+                overlay={overlay ?? EMPTY_OVERLAY}
                 line={shownLine}
-                currentId={board.moveId}
+                board={board}
+                currentId={standing?.id ?? null}
                 choices={choices}
+                annotated={annotated}
                 onSelect={(id) => {
                   const move = moveById(id);
                   if (move) goToMove(move);
                 }}
+                onOwn={({ node, entry, trial }, at) => {
+                  const first = shownLine[0];
+                  const isAtStart = first && node === (first.diagramId ?? startNode(first.id));
+                  goToAnchor((entry ?? trial)!.anchor, { at, startOf: isAtStart ? first.id : undefined });
+                }}
+                onKeep={(trial) => void ownLines.keep(trial)}
+                onDrop={ownLines.drop}
+                onNote={openNote}
               />
             )}
           </div>
-          {solvable.length > 0 && !guess.isOn && !review.isOn && (
+          {/* A reader who has the engine on is looking into this position, and not for the next one. */}
+          {solvable.length > 0 && !guess.isOn && !review.isOn && !isEngineShown && (
             <NextStep
               solved={solvable.filter((d) => solvedKeys.has(diagramKey(d))).length}
               total={solvable.length}
@@ -1537,7 +2000,9 @@ export function App() {
             />
           )}
           </div>
+          </div>
         </aside>
+        )}
 
         {/* In the notebook's place, with the page and board beside it. Stays mounted, so that a run, its Stop button and the key outlive closing it. */}
         <aside className="notebook-column fix-column" hidden={!isFixing} aria-label={t('Fix the reading')}>
@@ -1569,8 +2034,9 @@ export function App() {
               <DiagramEditPanel
                 overlay={overlay}
                 diagramId={editedDiagramId}
-                onCorrect={(id, placement, side: Color) => {
-                  update(correctDiagram(overlay, id, placement, side));
+                reason={isPageBoardWanted && isEditedDoubtful ? t('This diagram may be misread. Once it is right, you can play on it.') : null}
+                onCorrect={(id, placement, side, isFromBlack) => {
+                  update(correctDiagram(overlay, id, placement, side, isFromBlack));
                   leaveDiagramEditor();
                 }}
                 onCancel={cancelDiagramEditor}
@@ -1583,7 +2049,7 @@ export function App() {
                 onGoTo={goToReview}
                 onDismiss={(id) => update(dismissReview(overlay, id))}
                 onCorrectMove={(id, san) => update(correctMove(overlay, id, san))}
-                onCorrectDiagram={(id, placement, side: Color) => update(correctDiagram(overlay, id, placement, side))}
+                onCorrectDiagram={(id, placement, side, isFromBlack) => update(correctDiagram(overlay, id, placement, side, isFromBlack))}
                 onReadWithAi={() => setTab('ai')}
               />
             )}
@@ -1628,23 +2094,61 @@ export function App() {
             aria-label={t('Study notebook')}
             onKeyDown={(event) => {
               // Escape belongs to a note being edited first.
-              if (event.key === 'Escape' && !isWide && !event.defaultPrevented) setIsNotebookOpen(false);
+              if (event.key !== 'Escape' || hasNotesColumn || event.defaultPrevented) return;
+              event.preventDefault();
+              setIsNotebookOpen(false);
             }}
           >
             <div className="notebook-head">
               <h2>{t('Study notebook')}</h2>
-              <button type="button" className="quiet" aria-label={t('Close the notebook')} title={t('Close the notebook')} onClick={() => setNotebookShown(false)}>
-                ×
+              <button type="button" className="quiet icon-button" aria-label={t('Close the notebook')} title={`${t('Close the notebook')} (M)`} onClick={closeNotebook}>
+                <Icon name="close" size={16} />
               </button>
             </div>
-            <NotebookPanel notebook={notebook} anchor={anchor} isPractising={review.isOn} hidesAnswers={guess.isOn} onGoTo={goToEntry} onPlay={playAnswerMove} />
+            <NotebookPanel
+              notebook={notebook}
+              overlay={overlay ?? EMPTY_OVERLAY}
+              chapters={chapters}
+              anchor={anchor}
+              isHidden={isWorkingOut}
+              onGoTo={goToEntry}
+              onPlay={playAnswerMove}
+              onOwn={goToOwnMove}
+            />
           </aside>
+        )}
+
+        {/* Last, so that they lie over the columns they part. */}
+        {hasColumns && isBoardShown && (
+          <ColumnEdge
+            label={t('Drag to make the board larger or smaller. Double-click to put it back.')}
+            at={columns.edgeAt('board')}
+            room={columns.room}
+            onMove={(x) => columns.move('board', x)}
+            onEnd={columns.keep}
+            onReset={columns.reset}
+          />
+        )}
+        {hasNotesColumn && (
+          <ColumnEdge
+            label={t('Drag to make the notebook wider or narrower. Double-click to put it back.')}
+            at={columns.edgeAt('notes')}
+            room={columns.room}
+            onMove={(x) => columns.move('notes', x)}
+            onEnd={columns.keep}
+            onReset={columns.reset}
+          />
         )}
       </main>
     </div>
     </>
   );
 }
+
+const NO_BOXES: readonly Box[] = [];
+const NO_ARROWS: readonly DrawShape[] = [];
+const NOTHING_DRAWN: readonly string[] = [];
+const NOWHERE: BookPlace = { moveId: null, diagramId: null };
 
 const EMPTY_OVERLAY: BookOverlay = {
   schemaVersion: 1,
@@ -1659,8 +2163,7 @@ function lastMoveOf(overlay: BookOverlay | null, move: MoveNode): [string, strin
   if (!overlay) return undefined;
   const parent = move.parentId ? overlay.moves.find((m) => m.id === move.parentId) : null;
   try {
-    const before = parent?.fen;
-    if (!before) return undefined;
+    const before = parent?.fen ?? startFenOf(overlay, move);
     const played = new Chess(before).move(move.san);
     return [played.from, played.to];
   } catch {
@@ -1674,21 +2177,5 @@ function OpeningNote() {
     <div className="progress" role="status">
       <span>{t('Opening the book')}</span>
     </div>
-  );
-}
-
-/** A pencil, drawn like the coach's icon, for changing what the app read. */
-function PencilIcon() {
-  return (
-    <svg className="fix-diagram-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M15.2 5.3l3.5 3.5M4.5 19.5l1-4.3L16.4 4.3a1.6 1.6 0 0 1 2.3 0l1 1a1.6 1.6 0 0 1 0 2.3L8.8 18.5z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
